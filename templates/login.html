@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เข้าสู่ระบบ - Pet Adoption พิษณุโลก</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .login-box {
+            background: var(--bg-surface);
+            padding: 38px 34px;
+            border-radius: var(--radius-card);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-md);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            position: relative;
+        }
+
+        .btn-back-top {
+            position: absolute;
+            top: 18px;
+            left: 20px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-back-top:hover {
+            color: var(--accent-primary);
+        }
+
+        h2 {
+            color: var(--text-primary);
+            margin-top: 8px;
+            margin-bottom: 24px;
+        }
+
+        input {
+            margin-bottom: 14px;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--accent-primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 4px;
+            box-shadow: 0 4px 12px rgba(91, 75, 138, 0.2);
+        }
+
+        .btn-submit:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .register-text {
+            margin-top: 18px;
+            font-size: 0.92rem;
+            color: var(--text-secondary);
+        }
+
+        .register-link {
+            color: var(--accent-primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .register-link:hover {
+            text-decoration: underline;
+            color: var(--accent-primary-hover);
+        }
+
+        .error-msg {
+            color: var(--badge-suspended-text);
+            background: var(--badge-suspended-bg);
+            padding: 10px 12px;
+            border-radius: var(--radius-control);
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="login-box">
+        <!-- ปุ่มกลับหน้าหลักมุมซ้ายบน -->
+        <a href="/" class="btn-back-top" title="กลับหน้าหลัก">&larr;</a>
+
+        <h2>เข้าสู่ระบบ</h2>
+
+        {% if error %}
+        <div class="error-msg">{{ error }}</div>
+        {% endif %}
+
+        <!-- 1. ฟอร์มเข้าสู่ระบบด้วย Username/Password ปกติ -->
+        <form action="/login" method="POST">
+            <input type="text" name="username" placeholder="อีเมล หรือ ชื่อผู้ใช้" required>
+            <input type="password" name="password" placeholder="รหัสผ่าน" required>
+            <button type="submit" class="btn-submit">ล็อกอินเข้าสู่ระบบ</button>
+        </form>
+
+        <!-- 2. ลิงก์ไปหน้าลงทะเบียน -->
+        <div class="register-text">
+            ยังไม่มีบัญชีใช่ไหม? <a href="/register" class="register-link">ลงทะเบียนที่นี่</a>
+        </div>
+    </div>
+
+</body>
+
+</html>

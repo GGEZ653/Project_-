@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Pet Adoption Discovery — Shared Design System (Eye-Friendly Palette)
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
+
+:root {
+    --bg-main: #FAF9F6;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F4F2EE;
+    --text-primary: #2D3436;
+    --text-secondary: #636E72;
+    --accent-primary: #5B4B8A;
+    --accent-primary-hover: #483A70;
+    --accent-primary-soft: #EFEBF7;
+    --accent-warm: #E76F51;
+    --accent-warm-hover: #D45B3E;
+    --border-color: #E5E7EB;
+    --focus-ring: rgba(91, 75, 138, 0.18);
+
+    /* Status Badges (Pastel background + high-contrast text) */
+    --badge-open-bg: #E6F4EA;
+    --badge-open-text: #1E7E34;
+    --badge-closed-bg: #F1F3F5;
+    --badge-closed-text: #495057;
+    --badge-suspended-bg: #FDECEA;
+    --badge-suspended-text: #C62828;
+
+    --radius-card: 12px;
+    --radius-control: 8px;
+    --shadow-sm: 0 2px 8px rgba(45, 52, 54, 0.05);
+    --shadow-md: 0 6px 20px rgba(45, 52, 54, 0.08);
+    --font-sans: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    background-color: var(--bg-main);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+    color: var(--text-primary);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+a {
+    color: var(--accent-primary);
+    transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+/* ---------- Form Controls ---------- */
+label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--text-primary);
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="email"],
+select,
+textarea {
+    width: 100%;
+    padding: 10px 12px;
+    font-family: var(--font-sans);
+    font-size: 0.96rem;
+    color: var(--text-primary);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-control);
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+input[readonly] {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+button {
+    font-family: var(--font-sans);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+
+button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* ---------- Pastel Status Badges ---------- */
+.badge,
+.status-open,
+.status-closed,
+.status-suspended {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+}
+
+.badge,
+.status-open,
+.badge.bg-success {
+    background-color: var(--badge-open-bg);
+    color: var(--badge-open-text);
+}
+
+.status-closed,
+.badge.bg-secondary {
+    background-color: var(--badge-closed-bg);
+    color: var(--badge-closed-text);
+}
+
+.status-suspended,
+.badge.bg-warning,
+.badge.bg-danger {
+    background-color: var(--badge-suspended-bg);
+    color: var(--badge-suspended-text);
+}
+
+.badge.bg-primary {
+    background-color: var(--accent-primary-soft);
+    color: var(--accent-primary);
+}

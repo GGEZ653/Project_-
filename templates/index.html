@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/map-utils.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: var(--font-sans);
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: 100vh;
+            height: 100dvh;
+            width: 100vw;
+        }
+
+        .sidebar {
+            background: var(--bg-surface);
+            padding: 0;
+            border-right: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+            z-index: 1000;
+            position: relative;
+        }
+
+        .mobile-sidebar-topbar {
+            display: none;
+        }
+
+        .sidebar-scroll-body {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 18px 20px 16px;
+        }
+
+        .sidebar-sticky-footer {
+            flex-shrink: 0;
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-color);
+            padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+            box-shadow: 0 -4px 12px rgba(45, 52, 54, 0.05);
+        }
+
+        .sidebar-sticky-footer .btn-main-search {
+            margin-top: 0;
+        }
+
+        .system-header {
+            border-bottom: 2px solid var(--accent-primary);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+
+        .system-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0 0 4px 0;
+            line-height: 1.4;
+        }
+
+        .system-subtitle {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin: 0;
+            line-height: 1.45;
+        }
+
+        .close-sidebar {
+            display: none;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+            position: relative;
+            width: 100%;
+            background: var(--bg-main);
+        }
+
+        .map-wrapper {
+            position: relative;
+            flex: 0 0 55%;
+            height: 55%;
+            min-height: 240px;
+            width: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .map-legend {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            z-index: 500;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-control);
+            padding: 8px 12px;
+            box-shadow: var(--shadow-sm);
+            font-size: 0.76rem;
+            color: var(--text-primary);
+            max-width: 265px;
+            line-height: 1.45;
+            transition: box-shadow 0.18s ease;
+        }
+
+        .map-legend-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            background: transparent;
+            border: none;
+            padding: 0 0 5px 0;
+            margin: 0 0 6px 0;
+            border-bottom: 1px solid var(--border-color);
+            font-family: var(--font-sans);
+            font-weight: 700;
+            font-size: 0.78rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .map-legend-chevron {
+            font-size: 0.72rem;
+            color: var(--accent-primary);
+            transition: transform 0.2s ease;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .map-legend.collapsed {
+            padding: 7px 11px;
+        }
+
+        .map-legend.collapsed .map-legend-toggle {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+
+        .map-legend.collapsed .map-legend-body {
+            display: none;
+        }
+
+        .map-legend.collapsed .map-legend-chevron {
+            transform: rotate(180deg);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 3px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-symbol-user {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            border: 2px solid #fff;
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.35);
+            flex-shrink: 0;
+        }
+
+        .legend-symbol-pin {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--bg-surface);
+            border: 2px solid var(--accent-primary);
+            flex-shrink: 0;
+        }
+
+        .legend-symbol-group {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-warm);
+            border: 2px solid var(--accent-warm-hover);
+            flex-shrink: 0;
+        }
+
+        .legend-symbol-radius {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: rgba(91, 75, 138, 0.18);
+            border: 1.5px solid var(--accent-primary);
+            flex-shrink: 0;
+        }
+
+        .legend-symbol-boundary {
+            width: 14px;
+            height: 0;
+            border-top: 2.5px solid purple;
+            flex-shrink: 0;
+        }
+
+        .results {
+            flex: 1 1 44%;
+            height: 44%;
+            min-height: 0;
+            background: var(--bg-main);
+            padding: 14px 22px 20px;
+            border-top: 1px solid var(--border-color);
+            box-shadow: 0 -4px 16px rgba(45, 52, 54, 0.05);
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        .menu-toggle {
+            display: none;
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 999;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-control);
+            padding: 8px 14px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            color: var(--text-primary);
+        }
+
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(45, 52, 54, 0.45);
+            z-index: 998;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .filter-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .user-box {
+            background: var(--bg-surface);
+            padding: 12px 14px;
+            border-radius: var(--radius-card);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 12px;
+            text-align: left;
+        }
+
+        .user-profile-row {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+        }
+
+        .user-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px solid #DED6F0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .user-avatar svg {
+            width: 19px;
+            height: 19px;
+        }
+
+        .user-meta {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .user-greeting {
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0 0 2px 0;
+            font-size: 0.92rem;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-submeta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .role-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.74rem;
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            white-space: nowrap;
+        }
+
+        .user-actions {
+            margin-top: 11px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+        }
+
+        .link-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.83rem;
+            padding: 7px 12px;
+            border-radius: var(--radius-control);
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px solid #DED6F0;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .link-chip:hover {
+            background: #E4DDF3;
+            border-color: var(--accent-primary);
+        }
+
+        .link-chip.logout {
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+
+        .link-chip.logout:hover {
+            background: var(--badge-suspended-bg);
+            color: var(--badge-suspended-text);
+            border-color: #F1B0B7;
+        }
+
+        .filter-section-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .filter-section-title {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0 0 10px 0;
+        }
+
+        .coords-readout-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        .coords-readout-grid label {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-bottom: 3px;
+        }
+
+        .coords-readout-grid input {
+            padding: 6px 9px;
+            font-size: 0.83rem;
+            font-family: monospace;
+            background: var(--bg-surface);
+        }
+
+        .btn-login-block {
+            display: block;
+            background-color: var(--accent-primary);
+            color: #fff;
+            text-decoration: none;
+            padding: 9px 12px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+
+        .btn-login-block:hover {
+            background-color: var(--accent-primary-hover);
+            color: #fff;
+        }
+
+        .btn-post-cta {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+            background-color: var(--accent-warm);
+            color: #fff;
+            padding: 11px 14px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            font-size: 0.98rem;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(231, 111, 81, 0.22);
+        }
+
+        .btn-post-cta:hover {
+            background-color: var(--accent-warm-hover);
+            color: #fff;
+        }
+
+        .ref-box {
+            background: var(--bg-main);
+            padding: 12px;
+            border-radius: var(--radius-card);
+            border: 1px solid var(--border-color);
+        }
+
+        .ref-hint {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            margin-bottom: 0;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        .btn-location {
+            background-color: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px solid #D9D0EE;
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 0.92rem;
+        }
+
+        .btn-location:hover {
+            background-color: #E3DCF3;
+        }
+
+        .search-box-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .search-box-row input {
+            flex: 1;
+            margin: 0;
+        }
+
+        .btn-search-map {
+            background-color: var(--accent-primary);
+            color: white;
+            padding: 0 14px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            white-space: nowrap;
+            margin: 0;
+        }
+
+        .btn-search-map:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .btn-main-search {
+            background-color: var(--accent-primary);
+            color: white;
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            font-size: 1rem;
+            margin-top: 6px;
+            box-shadow: 0 4px 12px rgba(91, 75, 138, 0.22);
+        }
+
+        .btn-main-search:hover {
+            background-color: var(--accent-primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .results-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .radius-control-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .radius-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .radius-top-row label {
+            margin-bottom: 0;
+        }
+
+        .radius-number-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .radius-number-wrap input[type="number"] {
+            width: 72px;
+            padding: 6px 8px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .radius-slider {
+            width: 100%;
+            accent-color: var(--accent-primary);
+            cursor: pointer;
+            margin: 2px 0 8px 0;
+        }
+
+        .radius-quick-group {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .btn-radius-preset {
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 5px 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .btn-radius-preset:hover {
+            border-color: var(--accent-primary);
+            color: var(--accent-primary);
+        }
+
+        .btn-radius-preset.active {
+            background: var(--accent-primary);
+            color: #fff;
+            border-color: var(--accent-primary);
+        }
+
+        .mobile-view-controls {
+            display: none;
+            gap: 4px;
+            background: var(--bg-subtle);
+            padding: 3px;
+            border-radius: var(--radius-control);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-mobile-view {
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .btn-mobile-view.active {
+            background: var(--bg-surface);
+            color: var(--accent-primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .toast-notice {
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: #2D3436;
+            color: #FFFFFF;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 500;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            z-index: 2000;
+            white-space: nowrap;
+        }
+
+        .toast-notice.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .search-summary-bar {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--accent-primary);
+            border-radius: var(--radius-control);
+            padding: 8px 12px;
+            margin: 6px 0 12px 0;
+        }
+
+        #status-text {
+            color: var(--text-primary);
+            font-size: 0.88rem;
+            font-weight: 500;
+            margin: 0;
+        }
+
+        .distance-note {
+            margin: 0 0 6px 0;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        #status-text.error {
+            color: var(--badge-suspended-text);
+            font-style: normal;
+            font-weight: 600;
+        }
+
+        #status-text.ok {
+            color: var(--text-primary);
+        }
+
+        .pet-code-label {
+            font-family: monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--bg-subtle);
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        .pet-card-code-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .pet-card-code-row .status-open,
+        .pet-card-code-row .status-closed,
+        .pet-card-code-row .status-suspended {
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .pet-card-body {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .pet-card-location {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .modal-section-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-control);
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+
+        .modal-section-title {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+            margin: 0 0 8px 0;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .modal-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 12px;
+            font-size: 0.9rem;
+        }
+
+        .modal-detail-item {
+            margin: 0;
+            line-height: 1.5;
+        }
+
+        .modal-detail-item.full-width {
+            grid-column: 1 / -1;
+        }
+
+        /* =========================================
+           Pet Cards Grid (4 Key Info Points, 4:3 Image)
+           ========================================= */
+        #pet-list {
+            margin-top: 16px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 20px;
+        }
+
+        .empty-msg {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 28px 16px;
+            color: var(--text-secondary);
+            background: var(--bg-surface);
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-card);
+            font-size: 0.95rem;
+        }
+
+        .pet-card {
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-surface);
+            padding: 16px;
+            border-radius: var(--radius-card);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .pet-card:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .pet-card-media {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            border-radius: var(--radius-control);
+            overflow: hidden;
+            background: var(--bg-subtle);
+            margin-bottom: 12px;
+        }
+
+        .pet-card-media img {
+            width: 100%;
+            height: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: cover;
+            display: block;
+        }
+
+        .pet-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .pet-card h4 {
+            margin: 0;
+            color: var(--text-primary);
+            font-size: 1.02rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .pet-card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .pet-tag {
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 500;
+            padding: 3px 9px;
+            border-radius: 6px;
+        }
+
+        .pet-card-distance {
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.86rem;
+            color: var(--text-secondary);
+        }
+
+        .pet-card-distance span {
+            white-space: nowrap;
+        }
+
+        .pet-card-distance strong {
+            color: var(--accent-primary);
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        /* =========================================
+           Map Markers & Popups
+           ========================================= */
+        .pin-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--bg-surface);
+            border: 2.5px solid var(--accent-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: var(--accent-primary);
+            box-shadow: 0 2px 8px rgba(45, 52, 54, 0.25);
+            font-weight: 700;
+        }
+
+        .btn-copy {
+            padding: 4px 10px;
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .btn-copy:hover {
+            background: #E2DBF2;
+        }
+
+        .popup-pet-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 4px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            border-radius: 6px;
+        }
+
+        .popup-pet-item:hover {
+            background-color: var(--bg-main);
+        }
+
+        .popup-pet-img {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: var(--bg-subtle);
+        }
+
+        /* =========================================
+           Modal Layout (Multi-Image & Details)
+           ========================================= */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1001;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(45, 52, 54, 0.55);
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background-color: var(--bg-surface);
+            padding: 24px;
+            border-radius: var(--radius-card);
+            width: 92%;
+            max-width: 920px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: var(--shadow-md);
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 14px;
+            right: 18px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--bg-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        .close-btn:hover {
+            background: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .modal-content.flex-layout {
+            width: 92vw;
+            max-width: 920px;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            padding: 24px;
+            overflow: hidden;
+        }
+
+        .modal-left {
+            position: relative;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            overflow: hidden;
+        }
+
+        .modal-right {
+            width: 100%;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .modal-img-main {
+            width: 100%;
+            height: 260px;
+            object-fit: contain;
+            background: var(--bg-main);
+            margin-bottom: 0;
+        }
+
+        @media (min-width: 768px) {
+            .modal-content.flex-layout {
+                flex-direction: row;
+                height: 70vh;
+                padding: 32px;
+                gap: 32px;
+            }
+
+            .modal-left {
+                flex: 1.05;
+                height: 100%;
+            }
+
+            .modal-right {
+                flex: 1.15;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-start;
+            }
+
+            .modal-img-main {
+                height: 100%;
+                max-height: 100%;
+            }
+        }
+
+        .modal-right::-webkit-scrollbar { width: 6px; }
+        .modal-right::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+        .modal-right::-webkit-scrollbar-track { background: transparent; }
+
+        .modal-right h2#modal-name {
+            font-size: 1.65rem;
+            margin: 8px 0 12px 0;
+            color: var(--text-primary);
+        }
+
+        .modal-right p {
+            font-size: 0.98rem;
+            line-height: 1.65;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .btn-google-maps {
+            background-color: var(--accent-primary);
+            color: white;
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: var(--radius-control);
+            font-size: 0.98rem;
+            font-weight: 600;
+            margin: 12px 0 6px 0;
+            box-shadow: 0 3px 10px rgba(91, 75, 138, 0.2);
+        }
+
+        .btn-google-maps:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .contact-card {
+            background-color: var(--bg-main);
+            padding: 14px 16px;
+            border-radius: var(--radius-card);
+            margin-top: 14px;
+            border: 1px solid var(--border-color);
+        }
+
+        .slider-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(45, 52, 54, 0.65);
+            color: white;
+            border: none;
+            width: 42px;
+            height: 42px;
+            cursor: pointer;
+            border-radius: 50%;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .slider-btn:hover {
+            background: var(--accent-primary);
+            transform: translateY(-50%) scale(1.06);
+        }
+
+        #prev-img { left: 12px; }
+        #next-img { right: 12px; }
+
+        #img-indicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(45, 52, 54, 0.7);
+            color: #fff;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        #img-indicator:empty {
+            display: none;
+        }
+
+        /* --- หมุดตำแหน่งผู้ใช้งาน --- */
+        .user-location-container {
+            position: relative;
+            width: 30px;
+            height: 30px;
+        }
+
+        .user-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 16px;
+            height: 16px;
+            background-color: var(--accent-primary);
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            body, html { overflow: hidden; height: 100%; }
+            .container { display: block; height: 100vh; height: 100dvh; }
+            .menu-toggle { display: block; }
+
+            .sidebar {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: -360px;
+                width: min(325px, 88vw);
+                height: auto;
+                max-height: 100dvh;
+                transition: left 0.26s ease;
+                box-shadow: var(--shadow-md);
+            }
+
+            .sidebar.active { left: 0; }
+            .sidebar-overlay.active { display: block; }
+
+            .mobile-sidebar-topbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 11px 16px;
+                background: var(--bg-surface);
+                border-bottom: 1px solid var(--border-color);
+                flex-shrink: 0;
+            }
+
+            .mobile-sidebar-topbar-title {
+                font-size: 0.92rem;
+                font-weight: 700;
+                color: var(--text-primary);
+            }
+
+            .close-sidebar {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                background: var(--bg-subtle);
+                border: 1px solid var(--border-color);
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 0.82rem;
+                cursor: pointer;
+                color: var(--text-primary);
+                font-weight: 600;
+            }
+
+            .sidebar-scroll-body {
+                padding: 14px 16px 18px;
+            }
+
+            .sidebar-sticky-footer {
+                padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            }
+
+            .main-content { height: 100vh; height: 100dvh; }
+            .map-wrapper { flex: none; height: 44%; min-height: 180px; transition: height 0.22s ease; }
+            #map { height: 100%; }
+            .map-legend {
+                font-size: 0.72rem;
+                padding: 8px 10px;
+                max-width: calc(100vw - 24px);
+                width: max-content;
+                bottom: 10px;
+                left: 10px;
+            }
+            .map-legend.collapsed {
+                padding: 6px 10px;
+            }
+            .map-legend-toggle {
+                font-size: 0.75rem;
+            }
+
+            .results {
+                flex: 1;
+                height: 56%;
+                padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                transition: height 0.22s ease;
+            }
+            .mobile-view-controls {
+                display: inline-flex;
+            }
+            .main-content.mobile-expand-map .map-wrapper {
+                height: 68%;
+            }
+            .main-content.mobile-expand-map .results {
+                height: 32%;
+            }
+            .main-content.mobile-expand-list .map-wrapper {
+                height: 24%;
+            }
+            .main-content.mobile-expand-list .results {
+                height: 76%;
+            }
+            .results-header-row h3 {
+                font-size: 0.98rem !important;
+            }
+            .distance-note {
+                font-size: 0.74rem;
+                line-height: 1.4;
+                margin-bottom: 4px;
+            }
+            .search-summary-bar {
+                padding: 7px 10px;
+                margin: 4px 0 10px 0;
+            }
+            #status-text {
+                font-size: 0.8rem;
+                line-height: 1.45;
+            }
+
+            /* การ์ดสัตว์เลี้ยงแนวนอนสำหรับหน้าจอมือถือ อ่านง่าย ข้อความไม่ตกบรรทัด */
+            #pet-list {
+                margin-top: 10px;
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .pet-card {
+                flex-direction: row;
+                align-items: stretch;
+                padding: 12px;
+                gap: 12px;
+            }
+            .pet-card:hover {
+                transform: none;
+            }
+            .pet-card-media {
+                width: 104px;
+                min-width: 104px;
+                height: 104px;
+                aspect-ratio: 1 / 1;
+                margin-bottom: 0;
+                align-self: center;
+            }
+            .pet-card-media img {
+                aspect-ratio: 1 / 1;
+            }
+            .pet-card-code-row {
+                margin-bottom: 4px;
+            }
+            .pet-code-label {
+                font-size: 0.73rem;
+                padding: 1px 6px;
+            }
+            .pet-card-code-row .status-open,
+            .pet-card-code-row .status-closed,
+            .pet-card-code-row .status-suspended {
+                font-size: 0.73rem;
+                padding: 2px 8px;
+            }
+            .pet-card-top {
+                margin-bottom: 4px;
+            }
+            .pet-card h4 {
+                font-size: 0.96rem;
+            }
+            .pet-card-tags {
+                gap: 4px;
+                margin-bottom: 5px;
+            }
+            .pet-tag {
+                font-size: 0.74rem;
+                padding: 2px 7px;
+            }
+            .pet-card-location {
+                font-size: 0.76rem;
+                margin-bottom: 6px;
+            }
+            .pet-card-distance {
+                padding-top: 6px;
+                font-size: 0.79rem;
+            }
+
+            /* Modal บนมือถือให้เลื่อนอ่านได้ต่อเนื่อง */
+            .modal-content.flex-layout {
+                padding: 16px;
+                gap: 14px;
+                max-height: 88vh;
+                overflow-y: auto;
+            }
+            .modal-left {
+                flex-shrink: 0;
+            }
+            .modal-img-main {
+                height: 210px;
+            }
+            .modal-right {
+                overflow-y: visible;
+                padding-right: 0;
+            }
+            .modal-right h2#modal-name {
+                font-size: 1.3rem;
+            }
+            .modal-detail-grid {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .pet-card-media {
+                width: 88px;
+                min-width: 88px;
+                height: 88px;
+            }
+            .pet-card-distance span {
+                font-size: 0.74rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Modal แสดงรายละเอียดสัตว์เลี้ยง -->
+    <div id="pet-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-name">
+        <div class="modal-content flex-layout">
+            <span class="close-btn" id="modal-close" role="button" aria-label="ปิด" style="z-index: 20;">&times;</span>
+            
+            <!-- ส่วนซ้าย: รูปภาพและปุ่มเลื่อนรูป -->
+            <div class="modal-left">
+                <img id="modal-img" class="modal-img-main" src="" alt="รูปภาพสัตว์เลี้ยง">
+                <!-- ปุ่มเลื่อนรูป (ซ้าย-ขวา) -->
+                <button id="prev-img" class="slider-btn">&#10094;</button>
+                <button id="next-img" class="slider-btn">&#10095;</button>
+                <div id="img-indicator"></div>
+            </div>
+
+            <!-- ส่วนขวา: ข้อมูล -->
+            <div class="modal-right">
+                <div style="margin-bottom: 10px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span id="modal-status" class="badge">เปิดรับเลี้ยง</span>
+                        <span class="pet-code-label">รหัสประกาศ: <span id="modal-code">-</span></span>
+                    </div>
+                    <h2 id="modal-name" style="margin: 8px 0 4px 0;">ชื่อสัตว์เลี้ยง</h2>
+                </div>
+
+                <!-- หมวดที่ 1: ข้อมูลจำเพาะของสัตว์เลี้ยง -->
+                <div class="modal-section-box">
+                    <div class="modal-section-title">1. ข้อมูลจำเพาะของสัตว์เลี้ยง</div>
+                    <div class="modal-detail-grid">
+                        <p class="modal-detail-item"><strong>ชนิดสัตว์:</strong> <span id="modal-type">-</span></p>
+                        <p class="modal-detail-item"><strong>เพศ:</strong> <span id="modal-gender">-</span></p>
+                        <p class="modal-detail-item"><strong>ช่วงวัย:</strong> <span id="modal-age">-</span></p>
+                        <p class="modal-detail-item"><strong>วันที่ลงประกาศ:</strong> <span id="modal-date">-</span></p>
+                        <p class="modal-detail-item full-width" style="margin-top: 4px;"><strong>รายละเอียดคุณลักษณะ:</strong> <span id="modal-desc">-</span></p>
+                    </div>
+                </div>
+
+                <!-- หมวดที่ 2: ข้อมูลตำแหน่งและระยะทางเชิงภูมิศาสตร์ -->
+                <div class="modal-section-box">
+                    <div class="modal-section-title">2. ข้อมูลตำแหน่งและระยะทางเชิงภูมิศาสตร์</div>
+                    <div class="modal-detail-grid">
+                        <p class="modal-detail-item full-width"><strong>จุดรับสัตว์ / พื้นที่ใกล้เคียง:</strong> <span id="modal-location">-</span></p>
+                        <p class="modal-detail-item full-width"><strong>พิกัดภูมิศาสตร์ (Lat, Lng):</strong> <span id="modal-coords" style="font-family: monospace;">-</span></p>
+                        <p class="modal-detail-item full-width"><strong>ระยะทางจากจุดอ้างอิง:</strong> <span id="modal-distance" style="color: var(--accent-primary); font-weight: 700;">-</span> <span style="font-size: 0.84rem; color: var(--text-secondary);">(ระยะเส้นตรงด้วยสมการ Haversine)</span></p>
+                    </div>
+                </div>
+
+                <!-- หมวดที่ 3: ข้อมูลการติดต่อและการนำทาง -->
+                <div class="contact-card" style="margin-top: 0;">
+                    <div class="modal-section-title">3. ข้อมูลติดต่อผู้ลงประกาศ</div>
+                    <div id="modal-contact"></div>
+                </div>
+
+                <button id="btn-navigate" class="btn-google-maps">เปิดเส้นทางนำทางไปยังจุดรับสัตว์ (Google Maps)</button>
+            </div>
+        </div>
+    </div>
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="container">
+
+        <!-- แผงควบคุมฝั่งซ้าย (Sidebar) -->
+        <aside class="sidebar" id="sidebar">
+            <div class="mobile-sidebar-topbar">
+                <span class="mobile-sidebar-topbar-title">เมนูค้นหาและบัญชีผู้ใช้</span>
+                <button type="button" class="close-sidebar" id="close-sidebar" aria-label="ปิดเมนู">&times; ปิด</button>
+            </div>
+
+            <div class="sidebar-scroll-body">
+            <!-- ส่วนหัวระบบอย่างเป็นทางการ -->
+            <div class="system-header">
+                <h1 class="system-title">ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</h1>
+                <p class="system-subtitle">การคัดกรองตามรัศมีระยะทางด้วยพิกัดภูมิศาสตร์ (Haversine Formula)</p>
+            </div>
+
+            <!-- โซนบัญชีผู้ใช้ -->
+            <div class="user-box">
+                {% if session.get('username') %}
+                <div class="user-profile-row">
+                    <div class="user-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+                    <div class="user-meta">
+                        <div class="user-greeting" title="{{ session.get('name') }}">{{ session.get('name') }}</div>
+                        <div class="user-submeta">
+                            {% if session.get('role') == 'admin' %}
+                            <span class="role-pill">ผู้ดูแลระบบ</span>
+                            {% else %}
+                            <span class="role-pill">สมาชิก</span>
+                            {% endif %}
+                            <span>บัญชี: {{ session.get('username') }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="user-actions">
+                    {% if session.get('role') == 'admin' %}
+                    <a href="/admin.html" class="link-chip">แผงควบคุมผู้ดูแลระบบ</a>
+                    {% else %}
+                    <a href="/my-posts.html" class="link-chip">จัดการข้อมูลประกาศ</a>
+                    {% endif %}
+                    <a href="/logout" class="link-chip logout">ออกจากระบบ</a>
+                </div>
+                {% else %}
+                <div class="user-profile-row" style="margin-bottom: 10px;">
+                    <div class="user-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </div>
+                    <div class="user-meta">
+                        <div class="user-greeting">ผู้เยี่ยมชมระบบ</div>
+                        <div class="user-submeta">
+                            <span class="role-pill">ผู้ใช้งานทั่วไป</span>
+                        </div>
+                    </div>
+                </div>
+                <a href="/login" class="btn-login-block" style="text-align: center;">
+                    เข้าสู่ระบบ / สำหรับสมาชิก
+                </a>
+                {% endif %}
+            </div>
+
+            <a href="/add-pet.html" class="btn-post-cta">
+                + ลงประกาศหาผู้รับเลี้ยงสัตว์
+            </a>
+            <hr style="border: 0; border-top: 1px solid var(--border-color); margin-bottom: 14px;">
+
+            <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 0.98rem;">เงื่อนไขการค้นหาเชิงพื้นที่</h3>
+
+            <div class="form-group ref-box">
+                <label>1. ตำแหน่งอ้างอิงของผู้ใช้งาน *</label>
+                <button type="button" class="btn-location" id="btn-locate">ดึงพิกัดตำแหน่งปัจจุบัน (GPS)</button>
+                <div class="search-box-row">
+                    <input type="text" id="search_place" placeholder="ค้นหาสถานที่ใน จ.พิษณุโลก">
+                    <button type="button" class="btn-search-map" onclick="searchLocationIndex()">ค้นหา</button>
+                </div>
+                <p class="ref-hint">คลิกบนแผนที่เพื่อปักหมุด หรือลากหมุดเพื่อปรับตำแหน่งในเขต จ.พิษณุโลก</p>
+                <div class="coords-readout-grid">
+                    <div>
+                        <label for="latitude">ละติจูด (Lat)</label>
+                        <input type="text" id="latitude" readonly placeholder="-">
+                    </div>
+                    <div>
+                        <label for="longitude">ลองจิจูด (Lng)</label>
+                        <input type="text" id="longitude" readonly placeholder="-">
+                    </div>
+                </div>
+            </div>
+
+            <div class="radius-control-box">
+                <div class="radius-top-row">
+                    <label for="radius">2. รัศมีการค้นหา (สูงสุด 50 กม.)</label>
+                    <div class="radius-number-wrap">
+                        <input type="number" id="radius" value="10" min="1" max="50" step="1" aria-label="รัศมีการค้นหาเป็นกิโลเมตร">
+                        <span>กม.</span>
+                    </div>
+                </div>
+                <input type="range" id="radius-slider" class="radius-slider" min="1" max="50" step="1" value="10" aria-label="แถบเลื่อนปรับรัศมีการค้นหา">
+                <div class="radius-quick-group" role="group" aria-label="ปุ่มลัดเลือกรัศมี">
+                    <button type="button" class="btn-radius-preset" data-radius="5">5 กม.</button>
+                    <button type="button" class="btn-radius-preset active" data-radius="10">10 กม.</button>
+                    <button type="button" class="btn-radius-preset" data-radius="20">20 กม.</button>
+                    <button type="button" class="btn-radius-preset" data-radius="50">50 กม.</button>
+                </div>
+            </div>
+
+            <div class="filter-section-box">
+                <div class="filter-section-title">3. คุณลักษณะสัตว์เลี้ยง</div>
+                <div class="filter-grid-2">
+                    <div class="form-group">
+                        <label for="type">ชนิดสัตว์</label>
+                        <select id="type">
+                            <option value="all" selected>ทั้งหมด</option>
+                            <option value="dog">สุนัข</option>
+                            <option value="cat">แมว</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="gender">เพศ</label>
+                        <select id="gender">
+                            <option value="all" selected>ทั้งหมด</option>
+                            <option value="male">ตัวผู้</option>
+                            <option value="female">ตัวเมีย</option>
+                            <option value="unknown">ไม่ทราบเพศ</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                        <label for="age">ช่วงวัย</label>
+                        <select id="age">
+                            <option value="all" selected>ทั้งหมด</option>
+                            <option value="baby">ลูกสัตว์</option>
+                            <option value="adult">โตเต็มวัย</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <div class="sidebar-sticky-footer">
+                <button id="btn-search" type="button" class="btn-main-search">ค้นหาสัตว์เลี้ยง</button>
+            </div>
+        </aside>
+
+        <!-- แผนที่ฝั่งขวา (Main Content) -->
+        <main class="main-content">
+            <button id="menu-toggle" class="menu-toggle" aria-label="เปิดเมนูค้นหา">เมนูค้นหา</button>
+            <div class="map-wrapper">
+                <div id="map"></div>
+                <div class="map-legend" id="map-legend" aria-label="คำอธิบายสัญลักษณ์แผนที่">
+                    <button type="button" class="map-legend-toggle" id="map-legend-toggle" aria-expanded="true" aria-controls="map-legend-body">
+                        <span>คำอธิบายสัญลักษณ์แผนที่</span>
+                        <span class="map-legend-chevron" aria-hidden="true">&#9662;</span>
+                    </button>
+                    <div class="map-legend-body" id="map-legend-body">
+                        <div class="legend-item">
+                            <span class="legend-symbol-user"></span>
+                            <span>จุดอ้างอิงของผู้ใช้งาน (ลากปรับตำแหน่งได้)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-symbol-pin"></span>
+                            <span>ตำแหน่งสัตว์เลี้ยงเดี่ยว (สุนัข / แมว)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-symbol-group"></span>
+                            <span>หมุดกลุ่ม (แสดงจำนวนสัตว์ในพิกัดเดียวกัน)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-symbol-radius"></span>
+                            <span>ขอบเขตรัศมีการค้นหา (1–50 กม.)</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-symbol-boundary"></span>
+                            <span>เส้นขอบเขตพื้นที่จังหวัดพิษณุโลก</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="results" id="results-container">
+                <div class="results-header-row">
+                    <h3 style="margin: 0; color: var(--text-primary); font-size: 1.08rem;">รายการประกาศสัตว์เลี้ยงที่เปิดรับเลี้ยง</h3>
+                    <div class="mobile-view-controls" role="group" aria-label="ปรับสัดส่วนหน้าจอบนมือถือ">
+                        <button type="button" class="btn-mobile-view" data-view="map">ขยายแผนที่</button>
+                        <button type="button" class="btn-mobile-view active" data-view="split">สมดุล</button>
+                        <button type="button" class="btn-mobile-view" data-view="list">ขยายรายการ</button>
+                    </div>
+                </div>
+                <p class="distance-note">หมายเหตุ: ระยะทางคำนวณจากระยะเส้นตรงเชิงภูมิศาสตร์ (Haversine Formula) ไปยังจุดรับสัตว์ ไม่ใช่ระยะทางตามโครงข่ายถนน</p>
+                <div class="search-summary-bar">
+                    <p id="status-text" role="status" aria-live="polite">กรุณากำหนดตำแหน่งอ้างอิงในเขตจังหวัดพิษณุโลกและกดปุ่มค้นหา</p>
+                </div>
+                <div id="pet-list" class="pet-list-container">
+                    <div class="empty-msg">ยังไม่มีการค้นหา หรือยังไม่พบรายการประกาศสัตว์เลี้ยงในรัศมีที่กำหนด</div>
+                </div>
+            </div>
+        </main>
+
+    </div>
+    <div id="toast-notice" class="toast-notice" role="status" aria-live="polite"></div>
+
+    <script>
+        // ==========================================
+        // 1. ระบบควบคุม Sidebar (เมนูด้านข้างสำหรับมือถือ/จอเล็ก)
+        // ==========================================
+        const menuToggle = document.getElementById('menu-toggle');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const closeSidebarBtn = document.getElementById('close-sidebar');
+
+        function openSidebar() { sidebar.classList.add('active'); sidebarOverlay.classList.add('active'); }
+        function closeSidebar() { sidebar.classList.remove('active'); sidebarOverlay.classList.remove('active'); }
+        if (menuToggle) menuToggle.addEventListener('click', openSidebar);
+        if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', closeSidebar);
+        if (sidebarOverlay) sidebarOverlay.addEventListener('click', closeSidebar);
+
+        // ระบบพับเก็บ/ขยาย คำอธิบายสัญลักษณ์แผนที่ (พับเก็บอัตโนมัติเมื่อเปิดบนมือถือ)
+        const mapLegend = document.getElementById('map-legend');
+        const mapLegendToggle = document.getElementById('map-legend-toggle');
+        if (mapLegend && mapLegendToggle) {
+            if (window.innerWidth <= 768) {
+                mapLegend.classList.add('collapsed');
+                mapLegendToggle.setAttribute('aria-expanded', 'false');
+            }
+            mapLegendToggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isCollapsed = mapLegend.classList.toggle('collapsed');
+                mapLegendToggle.setAttribute('aria-expanded', String(!isCollapsed));
+            });
+        }
+
+        // ==========================================
+        // 2. ตัวแปรตั้งต้นและพจนานุกรมแปลภาษา
+        // ==========================================
+        const API_BASE = window.location.port === '5500' ? 'http://localhost:5000' : '';
+        const TYPE_TH = { dog: 'สุนัข', cat: 'แมว' };
+        const TYPE_ICON = { dog: 'สุนัข', cat: 'แมว' };
+        const GENDER_TH = { male: 'ตัวผู้', female: 'ตัวเมีย', unknown: 'ไม่ทราบเพศ' };
+        const AGE_TH = { baby: 'ลูกสัตว์', adult: 'โตเต็มวัย' };
+
+        // ป้องกันข้อความจากผู้ใช้ถูกตีความเป็น HTML/Script (XSS)
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+        // อนุญาตเฉพาะ path รูปภายในเว็บ (/static/...) หรือรูปสำรอง
+        function safeImgUrl(url) {
+            url = String(url || '').trim();
+            return (url.startsWith('/static/') || url.startsWith('data:image/svg+xml')) ? url : PLACEHOLDER;
+        }
+
+        // รูปภาพสำรอง (Placeholder) กรณีสัตว์เลี้ยงไม่มีรูป
+        const PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e9ecef"/><g fill="#adb5bd"><ellipse cx="50" cy="62" rx="17" ry="14"/><ellipse cx="30" cy="42" rx="7" ry="9"/><ellipse cx="44" cy="32" rx="7" ry="9"/><ellipse cx="58" cy="32" rx="7" ry="9"/><ellipse cx="72" cy="42" rx="7" ry="9"/></g></svg>');
+        
+        const expandedBounds = L.latLngBounds([15.5000, 99.0000], [18.0000, 101.5000]);
+
+        // สร้างแผนที่หลัก Leaflet พร้อมระบบสำรอง Tile Server ป้องกัน 403
+        let map = L.map('map', { center: [16.8211, 100.2594], zoom: 11, minZoom: 8, maxZoom: 18, maxBounds: expandedBounds, maxBoundsViscosity: 0.8, zoomControl: false });
+        L.control.zoom({ position: 'topright' }).addTo(map);
+        setupResilientMapTiles(map, { layerControlPosition: 'topright' });
+
+        let boundaryPolygons = null; // ตัวแปรเก็บพิกัดขอบเขตจังหวัดพิษณุโลก
+
+        // ==========================================
+        // 3. โหลดเส้นขอบจังหวัดพิษณุโลกจาก /api/boundary และทำ Mask พื้นที่นอกเขต
+        // ==========================================
+        loadPhitsanulokBoundary(map, {
+            apiBase: API_BASE,
+            withMask: true,
+            onPolygonsLoaded: function (polys) { boundaryPolygons = polys; }
+        });
+
+        function isInPhitsanulok(lat, lon) {
+            if (boundaryPolygons) {
+                return boundaryPolygons.some(poly => {
+                    const ring = poly[0];
+                    let inside = false, j = ring.length - 1;
+                    for (let i = 0; i < ring.length; i++) {
+                        const xi = ring[i][0], yi = ring[i][1];
+                        const xj = ring[j][0], yj = ring[j][1];
+                        if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) { inside = !inside; }
+                        j = i;
+                    }
+                    return inside;
+                });
+            }
+            return lat >= 16.25 && lat <= 17.80 && lon >= 99.85 && lon <= 101.15;
+        }
+
+        let userMarker = null; let radiusCircle = null; let resultMarkers = {}; let currentPetsData = [];
+        const $ = (id) => document.getElementById(id);
+        const SEARCH_STATE_KEY = 'pet_search_state_v1';
+
+        function saveSearchState(searched = false) {
+            if (!userMarker) return;
+            const pos = userMarker.getLatLng();
+            try {
+                const prev = JSON.parse(sessionStorage.getItem(SEARCH_STATE_KEY) || '{}');
+                sessionStorage.setItem(SEARCH_STATE_KEY, JSON.stringify({
+                    lat: Number(pos.lat.toFixed(6)),
+                    lng: Number(pos.lng.toFixed(6)),
+                    radius: $('radius').value,
+                    type: $('type').value,
+                    gender: $('gender').value,
+                    age: $('age').value,
+                    searched: searched || Boolean(prev.searched)
+                }));
+            } catch (e) {}
+        }
+
+        function restoreSearchState() {
+            try {
+                const raw = sessionStorage.getItem(SEARCH_STATE_KEY);
+                if (!raw) return;
+                const st = JSON.parse(raw);
+                if (st.radius) {
+                    $('radius').value = st.radius;
+                    syncRadiusControls(st.radius, false);
+                }
+                if (st.type) $('type').value = st.type;
+                if (st.gender) $('gender').value = st.gender;
+                if (st.age) $('age').value = st.age;
+                if (typeof st.lat === 'number' && typeof st.lng === 'number') {
+                    if (updateMapPosition(st.lat, st.lng) && st.searched) {
+                        searchPets();
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function setStatus(text, isError) {
+            const el = $('status-text');
+            if (el) { el.textContent = text; el.className = isError ? 'error' : 'ok'; }
+        }
+
+        // ==========================================
+        // 4. ควบคุมตำแหน่งหมุดอ้างอิงบนแผนที่
+        // ==========================================
+        function updateMapPosition(lat, lng, fromDrag = false) {
+            if (!isInPhitsanulok(lat, lng)) {
+                const msg = 'จุดอ้างอิงต้องอยู่ภายในจังหวัดพิษณุโลกเท่านั้น';
+                setStatus(msg, true);
+                if (sidebar && sidebar.classList.contains('active')) showToast(msg);
+                return false;
+            }
+
+            if($('status-text') && $('status-text').classList.contains('error')){
+                setStatus('กำหนดตำแหน่งอ้างอิงเรียบร้อย พร้อมค้นหา', false);
+            }
+
+            $('latitude').value = Number(lat).toFixed(6); 
+            $('longitude').value = Number(lng).toFixed(6);
+            
+            if (!userMarker) {
+                const googleMapIcon = L.divIcon({
+                    className: '',
+                    html: '<div class="user-location-container"><div class="user-dot"></div></div>',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15],
+                    popupAnchor: [0, -15]
+                });
+
+                userMarker = L.marker([lat, lng], { icon: googleMapIcon, draggable: true }).addTo(map).bindPopup('<b>ตำแหน่งอ้างอิงของคุณ</b><br><small>(ลากเพื่อย้ายได้)</small>').openPopup();
+                userMarker.lastValidPos = { lat, lng };
+                
+                userMarker.on('dragend', function (e) { 
+                    const pos = e.target.getLatLng(); 
+                    const success = updateMapPosition(pos.lat, pos.lng, true);
+                    if (!success) { userMarker.setLatLng(userMarker.lastValidPos); }
+                });
+            } else { 
+                if (!fromDrag) userMarker.setLatLng([lat, lng]); 
+                userMarker.lastValidPos = { lat, lng };
+            }
+            if (!fromDrag) map.setView([lat, lng], 13);
+            updateRadiusCircle();
+            saveSearchState(false);
+            if (window.innerWidth <= 768 && sidebar && sidebar.classList.contains('active')) {
+                showToast('ปักหมุดจุดอ้างอิงแล้ว กดปุ่มค้นหาสัตว์เลี้ยงด้านล่างได้เลย');
+            }
+            return true;
+        }
+
+        function updateRadiusCircle() {
+            if (!userMarker) return;
+            const { lat, lng } = userMarker.getLatLng();
+            let rad = Number($('radius').value); if (rad <= 0 || isNaN(rad)) rad = 10;
+            if (radiusCircle) map.removeLayer(radiusCircle);
+            radiusCircle = L.circle([lat, lng], { color: '#5B4B8A', fillColor: '#5B4B8A', fillOpacity: 0.14, radius: rad * 1000, interactive: false }).addTo(map);
+        }
+
+        function syncRadiusControls(val, redrawCircle = true) {
+            let num = Number(val);
+            if (!isNaN(num) && num > 0) {
+                if (num > 50) num = 50;
+                if ($('radius-slider')) $('radius-slider').value = Math.round(num);
+            }
+            document.querySelectorAll('.btn-radius-preset').forEach(btn => {
+                btn.classList.toggle('active', Number(btn.dataset.radius) === Number(val));
+            });
+            if (redrawCircle) updateRadiusCircle();
+        }
+
+        if ($('radius')) {
+            $('radius').addEventListener('input', () => syncRadiusControls($('radius').value, true));
+            $('radius').addEventListener('change', () => {
+                let num = Number($('radius').value);
+                if (isNaN(num) || num < 1) num = 1;
+                if (num > 50) num = 50;
+                $('radius').value = num;
+                syncRadiusControls(num, true);
+            });
+        }
+
+        if ($('radius-slider')) {
+            $('radius-slider').addEventListener('input', () => {
+                $('radius').value = $('radius-slider').value;
+                syncRadiusControls($('radius-slider').value, true);
+            });
+        }
+
+        document.querySelectorAll('.btn-radius-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                $('radius').value = btn.dataset.radius;
+                syncRadiusControls(btn.dataset.radius, true);
+            });
+        });
+
+        // ปุ่มสลับสัดส่วนแผนที่และรายการผลลัพธ์บนหน้าจอมือถือ
+        const mainContentEl = document.querySelector('.main-content');
+        document.querySelectorAll('.btn-mobile-view').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!mainContentEl) return;
+                document.querySelectorAll('.btn-mobile-view').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                mainContentEl.classList.remove('mobile-expand-map', 'mobile-expand-list');
+                if (btn.dataset.view === 'map') mainContentEl.classList.add('mobile-expand-map');
+                else if (btn.dataset.view === 'list') mainContentEl.classList.add('mobile-expand-list');
+                setTimeout(() => map.invalidateSize(), 240);
+            });
+        });
+        
+        map.on('click', function (e) { 
+            if (!userMarker) updateMapPosition(e.latlng.lat, e.latlng.lng); 
+        });
+
+        if ($('search_place')) {
+            $('search_place').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchLocationIndex();
+                }
+            });
+        }
+
+        if ($('btn-locate')) {
+            $('btn-locate').addEventListener('click', function () {
+                if (!navigator.geolocation) {
+                    const msg = 'เบราว์เซอร์ของคุณไม่รองรับ GPS';
+                    setStatus(msg, true);
+                    showToast(msg);
+                    return;
+                }
+                const btn = this; const ogText = btn.innerText; btn.innerText = "กำลังดึงพิกัด..."; btn.disabled = true;
+                const onSuccess = (pos) => {
+                    updateMapPosition(pos.coords.latitude, pos.coords.longitude);
+                    btn.innerText = ogText;
+                    btn.disabled = false;
+                };
+                const onFinalError = (err) => {
+                    let msg = 'ไม่สามารถเข้าถึงตำแหน่ง GPS ได้ กรุณาพิมพ์ค้นหาสถานที่ หรือแตะปักหมุดบนแผนที่แทน';
+                    if (err && err.code === 1) {
+                        msg = 'เบราว์เซอร์ไม่ได้รับสิทธิ์ตำแหน่ง (Location) กรุณาอนุญาตสิทธิ์ หรือพิมพ์ค้นหาสถานที่แทน';
+                    }
+                    setStatus(msg, true);
+                    showToast(msg);
+                    btn.innerText = ogText;
+                    btn.disabled = false;
+                };
+                navigator.geolocation.getCurrentPosition(
+                    onSuccess,
+                    (err) => {
+                        if (err && err.code !== 1) {
+                            navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+                        } else {
+                            onFinalError(err);
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+                );
+            });
+        }
+
+        async function searchLocationIndex() {
+            const query = $('search_place').value;
+            const btn = document.querySelector('.btn-search-map');
+            const ogText = btn.innerText; btn.innerText = "..."; btn.disabled = true;
+            try {
+                const found = await window.searchPhitsanulokPlace(query);
+                if (found) {
+                    updateMapPosition(found.lat, found.lng);
+                }
+            } finally {
+                btn.innerText = ogText; btn.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 5. ระบบค้นหาและแสดงผลรายการสัตว์เลี้ยง
+        // ==========================================
+        async function searchPets() {
+            if (!userMarker) return setStatus('กรุณากำหนดตำแหน่งอ้างอิงบนแผนที่ก่อนทำการค้นหา', true);
+            let rad = Number($('radius').value); if (rad <= 0 || isNaN(rad)) rad = 10;
+            const searchBtn = $('btn-search'); const petList = $('pet-list');
+
+            searchBtn.disabled = true; searchBtn.textContent = 'กำลังประมวลผล...';
+            setStatus('กำลังคำนวณระยะทาง...', false); petList.textContent = '';
+            Object.values(resultMarkers).forEach(m => map.removeLayer(m)); resultMarkers = {};
+
+            try {
+                const res = await fetch(API_BASE + '/api/search-pets', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ latitude: $('latitude').value, longitude: $('longitude').value, radius: rad, type: $('type').value, gender: $('gender').value, age: $('age').value })
+                });
+
+                let data = {}; try { data = await res.json(); } catch (e) { }
+                if (!res.ok || data.status !== 'success') return setStatus(data.message || 'เซิร์ฟเวอร์ตอบกลับผิดปกติ', true);
+
+                const pets = data.results; currentPetsData = pets;
+                saveSearchState(true);
+                const typeLabel = $('type').value === 'all' ? 'ทั้งหมด' : (TYPE_TH[$('type').value] || $('type').value);
+                const genderLabel = $('gender').value === 'all' ? 'ทั้งหมด' : (GENDER_TH[$('gender').value] || $('gender').value);
+                const ageLabel = $('age').value === 'all' ? 'ทั้งหมด' : (AGE_TH[$('age').value] || $('age').value);
+                const filterSummary = `รัศมี ${rad} กม. | ชนิด: ${typeLabel} | เพศ: ${genderLabel} | ช่วงวัย: ${ageLabel}`;
+                if (pets.length === 0) {
+                    petList.innerHTML = '<div class="empty-msg">ไม่พบรายการประกาศสัตว์เลี้ยงที่ตรงตามเงื่อนไขในรัศมีที่กำหนด กรุณาขยายรัศมีหรือปรับตัวกรอง</div>';
+                    return setStatus(`ผลการค้นหา: ไม่พบรายการประกาศ (${filterSummary})`, false);
+                }
+                setStatus(`ผลการค้นหา: พบสัตว์เลี้ยงที่เปิดรับเลี้ยง ${pets.length} รายการ (${filterSummary} — เรียงตามระยะทางจากใกล้ไปไกล)`, false);
+
+                const groupedPets = {};
+                pets.forEach(pet => {
+                    const key = `${pet.lat},${pet.lng}`;
+                    if (!groupedPets[key]) groupedPets[key] = [];
+                    groupedPets[key].push(pet);
+                });
+
+                for (const [key, group] of Object.entries(groupedPets)) {
+                    let iconHtml = group.length > 1 ? `<div class="pin-icon" style="background:var(--accent-warm); color:white; border-color:var(--accent-warm-hover); font-size:14px;">${group.length}</div>` : `<div class="pin-icon">${TYPE_ICON[group[0].type] || 'สัตว์'}</div>`;
+                    const icon = L.divIcon({ className: '', html: iconHtml, iconSize: [38, 38], iconAnchor: [19, 19], popupAnchor: [0, -19] });
+                    const marker = L.marker([group[0].lat, group[0].lng], { icon: icon }).addTo(map).bindPopup(buildGroupPopup(group));
+                    group.forEach(p => resultMarkers[p.pet_code] = marker);
+                }
+                pets.forEach(pet => petList.appendChild(buildCard(pet)));
+                if (radiusCircle) map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+                if (window.innerWidth <= 768) closeSidebar();
+            } catch (error) { setStatus('เชื่อมต่อ API ไม่ได้ ตรวจสอบโปรแกรม Python', true); }
+            finally { searchBtn.disabled = false; searchBtn.textContent = 'ค้นหาสัตว์เลี้ยง'; }
+        }
+        if ($('btn-search')) $('btn-search').addEventListener('click', searchPets);
+
+        // สร้างการ์ดแสดงผลรายการ
+        function buildCard(pet) {
+            const card = document.createElement('div');
+            card.className = 'pet-card';
+
+            const firstImg = pet.image_url ? safeImgUrl(pet.image_url.split(',')[0]) : PLACEHOLDER;
+            const statusClass = pet.status === 'open' ? 'status-open' : (pet.status === 'suspended' ? 'status-suspended' : 'status-closed');
+            const statusText = pet.status === 'open' ? 'เปิดรับเลี้ยง' : (pet.status === 'suspended' ? 'ถูกระงับ' : 'ได้บ้านแล้ว');
+
+            const media = document.createElement('div');
+            media.className = 'pet-card-media';
+            const img = document.createElement('img');
+            img.src = firstImg;
+            img.alt = pet.name || 'รูปสัตว์เลี้ยง';
+            img.onerror = () => { img.src = PLACEHOLDER; };
+            media.appendChild(img);
+            card.appendChild(media);
+
+            const info = document.createElement('div');
+            info.className = 'pet-card-body';
+            const locText = pet.location_name ? `จุดรับสัตว์: ${escapeHtml(pet.location_name)}` : `พิกัด: ${Number(pet.lat).toFixed(4)}, ${Number(pet.lng).toFixed(4)}`;
+            info.innerHTML = `
+                <div class="pet-card-code-row">
+                    <span class="pet-code-label">${escapeHtml(pet.pet_code || '-')}</span>
+                    <span class="${statusClass}">${statusText}</span>
+                </div>
+                <div class="pet-card-top">
+                    <h4>${escapeHtml(pet.name || 'ไม่ระบุชื่อ')}</h4>
+                </div>
+                <div class="pet-card-tags">
+                    <span class="pet-tag">${TYPE_TH[pet.type] || '-'}</span>
+                    <span class="pet-tag">${GENDER_TH[pet.gender] || '-'}</span>
+                    <span class="pet-tag">${AGE_TH[pet.age] || '-'}</span>
+                </div>
+                <div class="pet-card-location" title="${locText}">${locText}</div>
+                <div class="pet-card-distance">
+                    <span>ระยะทางเชิงภูมิศาสตร์</span>
+                    <strong>${escapeHtml(pet.distance)} กม.</strong>
+                </div>
+            `;
+            card.addEventListener('click', () => {
+                const marker = resultMarkers[pet.pet_code];
+                if (marker) {
+                    map.flyTo([pet.lat, pet.lng], Math.max(map.getZoom(), 15), { duration: 0.5 });
+                    marker.openPopup();
+                }
+                openModal(pet.pet_code);
+            });
+            card.appendChild(info);
+            return card;
+        }
+
+        // สร้างป๊อปอัปเมื่อคลิกหมุดบนแผนที่
+        function buildGroupPopup(group) {
+            const wrap = document.createElement('div');
+            wrap.style.minWidth = '195px';
+            wrap.innerHTML = `<div style="margin-bottom: 8px;"><strong>พบสัตว์เลี้ยง ${group.length} รายการในจุดนี้</strong><br><span style="font-size:0.85em; color:#666;">ระยะทางเชิงภูมิศาสตร์: ${escapeHtml(group[0].distance)} กม.</span><hr style="margin:8px 0;"></div><div class="popup-list" style="max-height: 150px; overflow-y: auto;"></div>`;
+            const list = wrap.querySelector('.popup-list');
+            group.forEach(pet => {
+                const firstImg = pet.image_url ? safeImgUrl(pet.image_url.split(',')[0]) : PLACEHOLDER;
+                const item = document.createElement('div');
+                item.className = 'popup-pet-item';
+                item.innerHTML = `<img src="${escapeHtml(firstImg)}" class="popup-pet-img"><div><span style="color:var(--accent-primary); font-weight:bold;">${escapeHtml(pet.name || 'ไม่ระบุชื่อ')}</span> <span style="font-family:monospace; font-size:0.75em; color:#666;">(${escapeHtml(pet.pet_code || '-')})</span><br><span style="font-size:0.8em; color:#7f8c8d;">${TYPE_TH[pet.type] || '-'} | ${GENDER_TH[pet.gender] || '-'}</span></div>`;
+                const im = item.querySelector('img');
+                im.onerror = () => { im.src = PLACEHOLDER; };
+                item.addEventListener('click', () => openModal(pet.pet_code));
+                list.appendChild(item);
+            });
+            return wrap;
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = $('toast-notice');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add('show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2200);
+        }
+
+        function copyTextWithToast(text, label) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(`คัดลอก${label}เรียบร้อยแล้ว`))
+                    .catch(() => fallbackCopyText(text, label));
+            } else {
+                fallbackCopyText(text, label);
+            }
+        }
+
+        function fallbackCopyText(text, label) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast(`คัดลอก${label}เรียบร้อยแล้ว`);
+            } catch (e) {
+                showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาคัดลอกด้วยตนเอง');
+            }
+        }
+        let currentModalImages = [];
+        let currentImageIndex = 0;
+
+        function updateModalImage() {
+            const img = $('modal-img');
+            img.src = currentModalImages[currentImageIndex] || PLACEHOLDER;
+            img.onerror = () => img.src = PLACEHOLDER;
+            
+            $('img-indicator').textContent = currentModalImages.length > 1 ? `${currentImageIndex + 1} / ${currentModalImages.length}` : '';
+            $('prev-img').style.display = currentModalImages.length > 1 ? 'flex' : 'none';
+            $('next-img').style.display = currentModalImages.length > 1 ? 'flex' : 'none';
+        }
+
+        if ($('prev-img')) {
+            $('prev-img').addEventListener('click', () => {
+                if (currentModalImages.length <= 1) return;
+                currentImageIndex = (currentImageIndex - 1 + currentModalImages.length) % currentModalImages.length;
+                updateModalImage();
+            });
+        }
+
+        if ($('next-img')) {
+            $('next-img').addEventListener('click', () => {
+                if (currentModalImages.length <= 1) return;
+                currentImageIndex = (currentImageIndex + 1) % currentModalImages.length;
+                updateModalImage();
+            });
+        }
+
+        // เปิด Modal แสดงข้อมูลสัตว์เลี้ยง
+        function openModal(petCode) {
+            const pet = currentPetsData.find(p => p.pet_code === petCode);
+            if (!pet) return alert("ไม่สามารถเปิดข้อมูลได้");
+            
+            if (pet.image_url) {
+                currentModalImages = pet.image_url.split(',').map(url => url.trim()).filter(url => url).map(safeImgUrl);
+            } else {
+                currentModalImages = [PLACEHOLDER];
+            }
+            
+            currentImageIndex = 0;
+            updateModalImage();
+            
+            // แปลงรูปแบบวันที่ให้อ่านง่าย
+            let dateStr = '-';
+            if (pet.created_at) {
+                dateStr = new Date(pet.created_at.replace(' ', 'T')).toLocaleDateString('th-TH', { 
+                    year: 'numeric', month: 'long', day: 'numeric' 
+                });
+            }
+
+            if ($('modal-code')) $('modal-code').textContent = pet.pet_code || '-';
+            $('modal-name').textContent = pet.name || 'ไม่ระบุชื่อ';
+            $('modal-status').textContent = pet.status === 'open' ? 'เปิดรับเลี้ยง' : 'ปิดประกาศแล้ว';
+            $('modal-type').textContent = TYPE_TH[pet.type] || '-'; 
+            $('modal-gender').textContent = GENDER_TH[pet.gender] || '-'; 
+            $('modal-age').textContent = AGE_TH[pet.age] || '-';
+            $('modal-desc').textContent = pet.description || 'ไม่มีรายละเอียดเพิ่มเติม'; 
+            $('modal-distance').textContent = (pet.distance !== undefined ? pet.distance : '-') + ' กม.';
+            if ($('modal-location')) $('modal-location').textContent = pet.location_name || 'ระบุตามพิกัดภูมิศาสตร์บนแผนที่';
+            if ($('modal-coords')) {
+                const latStr = pet.lat !== undefined ? Number(pet.lat).toFixed(6) : '-';
+                const lngStr = pet.lng !== undefined ? Number(pet.lng).toFixed(6) : '-';
+                $('modal-coords').textContent = `${latStr}, ${lngStr}`;
+            }
+            
+            // ส่งวันที่ไปยังหน้า HTML
+            if ($('modal-date')) $('modal-date').textContent = dateStr;
+            
+            $('btn-navigate').onclick = () => {
+                const ol = $('latitude').value, og = $('longitude').value;
+                let url = `https://www.google.com/maps/dir/?api=1&destination=${pet.lat},${pet.lng}`;
+                if (ol && og && ol !== '-' && og !== '-') url = `https://www.google.com/maps/dir/?api=1&origin=${ol},${og}&destination=${pet.lat},${pet.lng}`;
+                window.open(url, '_blank');
+            };
+            
+            const contactContainer = $('modal-contact'); contactContainer.innerHTML = '';
+            const contactParts = (pet.contact_info || '').split(' | ').map(s => s.trim()).filter(Boolean);
+            if (contactParts.length === 0) contactContainer.textContent = 'ไม่ระบุช่องทางติดต่อ';
+            contactParts.forEach(part => {
+                const p = document.createElement('div'); p.style.marginBottom = '8px';
+                if (part.startsWith('โทร:')) {
+                    const phone = part.replace('โทร:', '').trim();
+                    const cleanTel = phone.replace(/[^0-9+]/g, '');
+                    p.innerHTML = `<strong>เบอร์โทร:</strong> <a href="tel:${escapeHtml(cleanTel)}" style="color:var(--accent-primary); font-weight:600; text-decoration:none;">${escapeHtml(phone)}</a> <button type="button" class="btn-copy">คัดลอก</button>`;
+                    p.querySelector('.btn-copy').addEventListener('click', () => copyTextWithToast(phone, 'เบอร์โทรศัพท์'));
+                } else if (part.startsWith('Line:')) {
+                    const lineId = part.replace('Line:', '').trim();
+                    p.innerHTML = `<strong>Line:</strong> ${escapeHtml(lineId)} <button type="button" class="btn-copy">คัดลอก</button>`;
+                    p.querySelector('.btn-copy').addEventListener('click', () => copyTextWithToast(lineId, ' Line ID '));
+                } else {
+                    p.innerHTML = `<strong>อื่นๆ:</strong> ${escapeHtml(part.replace('อื่นๆ:', '').trim())}`;
+                }
+                contactContainer.appendChild(p);
+            });
+            
+            $('pet-modal').style.display = 'flex';
+        }
+
+        // ปิด Modal
+        function closeModal() { 
+            const m = $('pet-modal'); 
+            if (m) m.style.display = 'none'; 
+        }
+        
+        if ($('modal-close')) $('modal-close').addEventListener('click', closeModal);
+        if ($('pet-modal')) {
+            $('pet-modal').addEventListener('click', (e) => { if (e.target === $('pet-modal')) closeModal(); });
+        }
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+        // กู้คืนตำแหน่งและผลการค้นหาล่าสุดเมื่อกลับมาจากหน้าอื่น
+        restoreSearchState();
+    </script>
+</body>
+</html>

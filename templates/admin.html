@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>แผงควบคุมผู้ดูแลระบบ - ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/map-utils.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        body { font-family: var(--font-sans); background-color: var(--bg-main); margin: 0; padding: 24px 18px; color: var(--text-primary); }
+        .container { max-width: 1220px; margin: 0 auto; }
+        .header { background: var(--bg-surface); color: var(--text-primary); padding: 18px 26px; border-radius: var(--radius-card); border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; box-shadow: var(--shadow-sm); flex-wrap: wrap; gap: 10px; }
+        .header h1 { margin: 0; font-size: 1.35rem; color: var(--text-primary); }
+        .admin-info { color: var(--text-secondary); font-weight: 500; }
+        .admin-info a { color: var(--accent-primary); text-decoration: none; margin-left: 14px; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-control); background: var(--accent-primary-soft); }
+        .admin-info a:hover { background: #E2DBF2; }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr; gap: 22px; }
+        .panel { background: var(--bg-surface); padding: 24px; border-radius: var(--radius-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .panel h2 { margin: 0; font-size: 1.2rem; color: var(--text-primary); }
+        
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+        .controls select, .controls input { width: auto; padding: 9px 12px; font-size: 0.92rem; }
+        .search-box { min-width: 240px; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; white-space: nowrap; }
+        th { background-color: var(--bg-main); color: var(--text-secondary); padding: 12px 14px; border-bottom: 1px solid var(--border-color); text-align: left; font-weight: 600; }
+        td { padding: 12px 14px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        tbody tr:hover { background-color: var(--bg-main) !important; }
+
+        .btn { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: 0.18s; }
+        .btn-blue { background-color: var(--accent-primary-soft); color: var(--accent-primary); }
+        .btn-blue:hover { background-color: #E2DBF2; }
+        .btn-orange, .btn-warning { background-color: #FFF3E0; color: #B45309; }
+        .btn-orange:hover, .btn-warning:hover { background-color: #FDE6C4; }
+        .btn-red { background-color: var(--badge-suspended-bg); color: var(--badge-suspended-text); }
+        .btn-red:hover { background-color: #F9D7D4; }
+        .btn-gray { background-color: var(--badge-closed-bg); color: var(--badge-closed-text); }
+        .btn-gray:hover { background-color: #E4E7EB; }
+        .btn-success { background-color: var(--badge-open-bg); color: var(--badge-open-text); }
+        .btn-success:hover { background-color: #D2ECDA; }
+
+        .action-buttons { display: flex; gap: 6px; align-items: center; }
+        .img-thumb { width: 60px; height: 45px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border-color); }
+
+        .stats-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+        .stat-box { background: var(--bg-surface); padding: 20px; border-radius: var(--radius-card); text-align: center; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); border-top: 4px solid var(--accent-primary); }
+        .stat-box.green { border-top-color: var(--badge-open-text); }
+        .stat-box.orange { border-top-color: var(--accent-warm); }
+        .stat-box.gray { border-top-color: var(--text-secondary); }
+        .stat-num { font-size: 1.9rem; font-weight: 700; color: var(--text-primary); margin: 0; }
+        .stat-label { color: var(--text-secondary); font-size: 0.88rem; margin-top: 4px; }
+
+        /* Modal Styles */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(45, 52, 54, 0.55); align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal-content { background-color: var(--bg-surface); border-radius: var(--radius-card); width: 92%; max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; position: relative; box-shadow: var(--shadow-md); }
+        .modal-header { padding: 16px 22px; background: var(--bg-main); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { margin: 0; font-size: 1.15rem; color: var(--text-primary); }
+        .modal-close { width: 32px; height: 32px; border-radius: 50%; background: var(--bg-subtle); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 22px; color: var(--text-secondary); line-height: 1; }
+        .modal-close:hover { background: var(--border-color); color: var(--text-primary); }
+        .modal-body { padding: 24px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1.05fr; gap: 24px; align-items: stretch; }
+        
+        .modal-gallery { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+        .modal-img-frame {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            min-height: 300px;
+            max-height: 420px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            overflow: hidden;
+        }
+        .modal-img {
+            width: 100%;
+            height: 100%;
+            max-height: 420px;
+            object-fit: contain;
+            display: block;
+        }
+        .slider-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(45, 52, 54, 0.65);
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            border-radius: 50%;
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .slider-btn:hover { background: var(--accent-primary); transform: translateY(-50%) scale(1.06); }
+        #btn-prev { left: 12px; }
+        #btn-next { right: 12px; }
+        .modal-img-indicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(45, 52, 54, 0.72);
+            color: #fff;
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            z-index: 10;
+            white-space: nowrap;
+        }
+        .modal-img-indicator:empty { display: none; }
+        
+        .modal-details { display: flex; flex-direction: column; }
+        .modal-details p { margin: 0 0 9px 0; font-size: 0.94rem; line-height: 1.55; }
+        #modal-map { width: 100%; height: 200px; flex-shrink: 0; background: var(--bg-subtle); border-radius: var(--radius-control); margin-top: auto; border: 1px solid var(--border-color); }
+        
+        .flash-messages { margin-bottom: 15px; }
+        .alert { padding: 10px 15px; border-radius: var(--radius-control); margin-bottom: 10px; font-size: 0.92rem; }
+        .alert-success { background: var(--badge-open-bg); color: var(--badge-open-text); }
+        .alert-error { background: var(--badge-suspended-bg); color: var(--badge-suspended-text); }
+        
+        .empty-state { text-align: center; padding: 30px; color: var(--text-secondary); display: none; }
+
+        @media (max-width: 768px) {
+            .stats-container { grid-template-columns: 1fr 1fr; }
+            .modal-body { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
+            .modal-img-frame { flex: none; aspect-ratio: 4 / 3; min-height: 220px; max-height: 280px; }
+            .modal-img { max-height: 280px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    {% set placeholder_svg = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 75'%3E%3Crect width='100' height='75' fill='%23EFECE6'/%3E%3Cg fill='%23B8B2A6'%3E%3Cellipse cx='50' cy='47' rx='13' ry='10.5'/%3E%3Cellipse cx='34' cy='32' rx='5.5' ry='7'/%3E%3Cellipse cx='45' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='56' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='67' cy='32' rx='5.5' ry='7'/%3E%3C/g%3E%3C/svg%3E" %}
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>แผงควบคุมผู้ดูแลระบบ</h1>
+                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px;">ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</div>
+            </div>
+            <div class="admin-info">
+                <span>ผู้ดูแลระบบ: <strong>{{ admin_name }}</strong></span>
+                <a href="/">หน้าแผนที่ค้นหาหลัก</a>
+                <a href="/logout" style="background: var(--badge-suspended-bg); color: var(--badge-suspended-text);">ออกจากระบบ</a>
+            </div>
+        </div>
+
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        
+        {% set closed_count = all_pets | selectattr('status', 'equalto', 'closed') | list | length %}
+        {% set suspended_count = all_pets | selectattr('status', 'equalto', 'suspended') | list | length %}
+
+        <div class="stats-container">
+            <div class="stat-box">
+                <div class="stat-num">{{ all_pets|length }}</div>
+                <div class="stat-label">ประกาศทั้งหมด</div>
+            </div>
+            <div class="stat-box green">
+                <div class="stat-num">{{ all_pets | selectattr('status', 'equalto', 'open') | list | length }}</div>
+                <div class="stat-label">กำลังเปิดรับ</div>
+            </div>
+            <div class="stat-box orange">
+                <div class="stat-num">{{ suspended_count }}</div>
+                <div class="stat-label">ถูกระงับ</div>
+            </div>
+            <div class="stat-box gray">
+                <div class="stat-num">{{ closed_count }}</div>
+                <div class="stat-label">ปิด/ได้บ้านแล้ว</div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- ตารางประกาศ -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>จัดการประกาศ</h2>
+                    <div class="controls">
+                        <select id="statusFilter" onchange="filterPets()">
+                            <option value="all">สถานะทั้งหมด</option>
+                            <option value="open">เปิดรับเลี้ยง</option>
+                            <option value="closed">ปิดประกาศ</option>
+                            <option value="suspended">ระงับ</option>
+                        </select>
+                        <input type="text" id="searchPet" class="search-box" placeholder="ค้นหารหัส, ชื่อ, ผู้ลง..." onkeyup="filterPets()">
+                    </div>
+                </div>
+                
+                <div style="font-size: 0.85em; color: #7f8c8d; margin-bottom: 10px;">
+                    แสดง <span id="petVisibleCount">{{ all_pets|length }}</span> จาก {{ all_pets|length }} รายการ
+                </div>
+
+                <div style="overflow-x: auto; max-height: 500px; overflow-y: auto;">
+                    <table id="petTable">
+                        <thead>
+                            <tr>
+                                <th>รหัส</th>
+                                <th>รูปภาพ</th>
+                                <th>ชื่อสัตว์เลี้ยง</th>
+                                <th>ผู้ลงประกาศ</th>
+                                <th>วันที่ลง</th>
+                                <th>สถานะ</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pet in all_pets %}
+                            {% set is_out = false %}
+                            {% if pet.latitude and pet.longitude %}
+                                {% if pet.latitude < 16.25 or pet.latitude > 17.80 or pet.longitude < 99.85 or pet.longitude > 101.15 %}
+                                    {% set is_out = true %}
+                                {% endif %}
+                            {% endif %}
+                            {% set first_img = placeholder_svg %}
+                            {% if pet.image_url and pet.image_url.split(',')[0].strip() %}
+                                {% set first_img = pet.image_url.split(',')[0].strip() %}
+                            {% endif %}
+                            
+                            <tr class="pet-row" data-status="{{ pet.status }}">
+                                <td style="font-family: monospace;">{{ pet.pet_code }}</td>
+                                <td>
+                                    <img src="{{ first_img }}" alt="{{ pet.name or 'รูปสัตว์เลี้ยง' }}" class="img-thumb" data-fallback="{{ placeholder_svg }}" onerror="this.onerror=null;this.src=this.dataset.fallback;">
+                                </td>
+                                <td>
+                                    <strong>{{ pet.name or 'ไม่ระบุชื่อ' }}</strong>
+                                    {% if is_out %} <span class="badge bg-danger" style="font-size: 0.7em;">นอกเขต</span> {% endif %}
+                                    {% if pet.location_name %}
+                                    <div style="font-size: 0.8em; color: var(--text-secondary); margin-top: 2px;">จุดรับสัตว์: {{ pet.location_name }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>{{ pet.owner_username }}</td>
+                                <td>{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '-' }}</td>
+                                <td>
+                                    {% if pet.status == 'open' %}
+                                        <span class="badge bg-success">เปิด</span>
+                                    {% elif pet.status == 'suspended' %}
+                                        <span class="badge bg-warning">ระงับ</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">ปิด</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <button class="btn btn-blue" 
+                                            data-code="{{ pet.pet_code }}"
+                                            data-name="{{ pet.name }}"
+                                            data-desc="{{ pet.description }}"
+                                            data-images="{{ pet.image_url }}"
+                                            data-type="{{ pet.type }}"
+                                            data-gender="{{ pet.gender }}"
+                                            data-age="{{ pet.age }}"
+                                            data-location="{{ pet.location_name or '' }}"
+                                            data-contact="{{ pet.contact_info }}"
+                                            data-lat="{{ pet.latitude }}"
+                                            data-lng="{{ pet.longitude }}"
+                                            data-date="{{ pet.created_at.strftime('%Y-%m-%d') if pet.created_at else '-' }}"
+                                            onclick="openPetModal(this)">ดูข้อมูล</button>
+
+                                        <a href="/edit-post/{{ pet.pet_code }}" class="btn btn-gray" style="text-decoration:none;">แก้ไข</a>
+                                        
+                                        {% if pet.status == 'open' %}
+                                        <form action="/admin/update-status/{{ pet.pet_code }}" method="POST" style="margin: 0;" onsubmit="return confirm('ต้องการระงับประกาศ {{ pet.pet_code }} ใช่หรือไม่?');">
+                                            <input type="hidden" name="status" value="suspended">
+                                            <button type="submit" class="btn btn-warning">ระงับ</button>
+                                        </form>
+                                        {% elif pet.status == 'suspended' %}
+                                        <form action="/admin/update-status/{{ pet.pet_code }}" method="POST" style="margin: 0;" onsubmit="return confirm('ต้องการเปิดประกาศ {{ pet.pet_code }} อีกครั้งใช่หรือไม่?');">
+                                            <input type="hidden" name="status" value="open">
+                                            <button type="submit" class="btn btn-success">เปิดใหม่</button>
+                                        </form>
+                                        {% endif %}
+
+                                        <form action="/admin/delete-pet/{{ pet.pet_code }}" method="POST" style="margin: 0;" onsubmit="return confirm('ลบประกาศ {{ pet.pet_code }} ถาวร (รวมถึงไฟล์รูปภาพ)?');">
+                                            <button type="submit" class="btn btn-red">ลบ</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div id="petEmpty" class="empty-state">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</div>
+                </div>
+            </div>
+
+            <!-- ตารางผู้ใช้ -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>จัดการบัญชีผู้ใช้งาน</h2>
+                    <div class="controls">
+                        <select id="roleFilter" onchange="filterUsers()">
+                            <option value="all">สิทธิทั้งหมด</option>
+                            <option value="admin">ผู้ดูแลระบบ</option>
+                            <option value="user">ผู้ใช้ทั่วไป</option>
+                        </select>
+                        <input type="text" id="searchUser" class="search-box" placeholder="ค้นหาชื่อ, Username..." onkeyup="filterUsers()">
+                    </div>
+                </div>
+                
+                <div style="font-size: 0.85em; color: #7f8c8d; margin-bottom: 10px;">
+                    แสดง <span id="userVisibleCount">{{ all_users|length }}</span> จาก {{ all_users|length }} บัญชี
+                </div>
+
+                <div style="overflow-x: auto; max-height: 300px; overflow-y: auto;">
+                    <table id="userTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>ชื่อ - นามสกุล</th>
+                                <th>Username</th>
+                                <th>สิทธิ</th>
+                                <th>จำนวนประกาศ</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in all_users %}
+                            <tr class="user-row" data-role="{{ user.role }}">
+                                <td>{{ user.id }}</td>
+                                <td><strong>{{ user.name }}</strong></td>
+                                <td>{{ user.username }}</td>
+                                <td>
+                                    {% if user.role == 'admin' %}
+                                    <span class="badge bg-danger">ผู้ดูแล</span>
+                                    {% else %}
+                                    <span class="badge bg-primary">ผู้ใช้ทั่วไป</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ user.pet_count }} รายการ</td>
+                                <td>
+                                    {% if user.username != session.get('username') %}
+                                    <div class="action-buttons">
+                                        {% set role_msg = 'ถอนสิทธิผู้ดูแลของคุณ ' ~ user.name ~ ' ใช่หรือไม่?' if user.role == 'admin' else 'ตั้งคุณ ' ~ user.name ~ ' เป็นผู้ดูแลระบบ ใช่หรือไม่?' %}
+                                        
+                                        <form action="/admin/toggle-role/{{ user.id }}" method="POST" style="margin: 0;" 
+                                            onsubmit="return confirm('{{ role_msg }}');">
+                                            <button type="submit" class="btn btn-orange">เปลี่ยนสิทธิ</button>
+                                        </form>
+                                        
+                                        <form action="/admin/delete-user/{{ user.id }}" method="POST" style="margin: 0;" 
+                                            onsubmit="return confirm('ยืนยันการลบผู้ใช้ {{ user.name }}?\nประกาศจำนวน {{ user.pet_count }} รายการของบุคคลนี้จะถูกลบทิ้งทั้งหมด!');">
+                                            <button type="submit" class="btn btn-red">ลบผู้ใช้</button>
+                                        </form>
+                                    </div>
+                                    {% else %}
+                                    <span style="color:#95a5a6; font-size:0.85em;">(บัญชีของคุณ)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div id="userEmpty" class="empty-state">ไม่พบผู้ใช้ที่ตรงกับเงื่อนไข</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal ดูข้อมูลแบบเต็ม -->
+    <div id="petModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="md-title">รหัสประกาศ</h3>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="modal-gallery">
+                    <div class="modal-img-frame">
+                        <img id="md-img" class="modal-img" src="" alt="รูปภาพสัตว์เลี้ยง">
+                        <button type="button" id="btn-prev" class="slider-btn" onclick="changeImage(-1)" aria-label="รูปก่อนหน้า">&#10094;</button>
+                        <button type="button" id="btn-next" class="slider-btn" onclick="changeImage(1)" aria-label="รูปถัดไป">&#10095;</button>
+                        <div id="md-img-count" class="modal-img-indicator"></div>
+                    </div>
+                </div>
+                
+                <div class="modal-details">
+                    <p><strong>ชนิด:</strong> <span id="md-type"></span> | <strong>เพศ:</strong> <span id="md-gender"></span></p>
+                    <p><strong>ช่วงวัย:</strong> <span id="md-age"></span></p>
+                    <p><strong>จุดรับสัตว์ / พื้นที่ใกล้เคียง:</strong> <span id="md-location"></span></p>
+                    <p><strong>ลงประกาศเมื่อ:</strong> <span id="md-date"></span></p>
+                    <p><strong>ช่องทางติดต่อ:</strong> <span id="md-contact"></span></p>
+                    <div style="margin: 4px 0 12px 0; background: var(--bg-main); padding: 10px 12px; border-radius: var(--radius-control); border: 1px solid var(--border-color);">
+                        <p style="margin:0; font-size:0.9em;" id="md-desc"></p>
+                    </div>
+                    
+                    <div id="modal-map"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function filterPets() {
+            const search = document.getElementById('searchPet').value.toLowerCase();
+            const status = document.getElementById('statusFilter').value;
+            const rows = document.querySelectorAll('.pet-row');
+            let visible = 0;
+
+            rows.forEach(row => {
+                const rowStatus = row.getAttribute('data-status');
+                const text = row.innerText.toLowerCase();
+                
+                const matchSearch = text.includes(search);
+                const matchStatus = (status === 'all' || rowStatus === status);
+                
+                if (matchSearch && matchStatus) {
+                    row.style.display = '';
+                    visible++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            document.getElementById('petVisibleCount').innerText = visible;
+            document.getElementById('petEmpty').style.display = visible === 0 ? 'block' : 'none';
+            document.getElementById('petTable').style.display = visible === 0 ? 'none' : 'table';
+        }
+
+        function filterUsers() {
+            const search = document.getElementById('searchUser').value.toLowerCase();
+            const role = document.getElementById('roleFilter').value;
+            const rows = document.querySelectorAll('.user-row');
+            let visible = 0;
+
+            rows.forEach(row => {
+                const rowRole = row.getAttribute('data-role');
+                const text = row.innerText.toLowerCase();
+                
+                const matchSearch = text.includes(search);
+                const matchRole = (role === 'all' || rowRole === role);
+                
+                if (matchSearch && matchRole) {
+                    row.style.display = '';
+                    visible++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            document.getElementById('userVisibleCount').innerText = visible;
+            document.getElementById('userEmpty').style.display = visible === 0 ? 'block' : 'none';
+            document.getElementById('userTable').style.display = visible === 0 ? 'none' : 'table';
+        }
+
+        const ADMIN_PLACEHOLDER = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 75'%3E%3Crect width='100' height='75' fill='%23EFECE6'/%3E%3Cg fill='%23B8B2A6'%3E%3Cellipse cx='50' cy='47' rx='13' ry='10.5'/%3E%3Cellipse cx='34' cy='32' rx='5.5' ry='7'/%3E%3Cellipse cx='45' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='56' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='67' cy='32' rx='5.5' ry='7'/%3E%3C/g%3E%3C/svg%3E";
+        let mapInstance = null;
+        let mapMarker = null;
+        let currentImages = [];
+        let currentImgIndex = 0;
+
+        function openPetModal(btnElement) {
+            const code = btnElement.getAttribute('data-code');
+            const name = btnElement.getAttribute('data-name');
+            const desc = btnElement.getAttribute('data-desc');
+            const type = btnElement.getAttribute('data-type');
+            const gender = btnElement.getAttribute('data-gender');
+            const age = btnElement.getAttribute('data-age');
+            const locationName = btnElement.getAttribute('data-location');
+            const contact = btnElement.getAttribute('data-contact');
+            const date = btnElement.getAttribute('data-date');
+            const lat = parseFloat(btnElement.getAttribute('data-lat'));
+            const lng = parseFloat(btnElement.getAttribute('data-lng'));
+            
+            const rawImages = btnElement.getAttribute('data-images');
+            currentImages = rawImages ? rawImages.split(',').map(u => u.trim()).filter(Boolean) : [];
+            currentImgIndex = 0;
+            updateImageDisplay();
+
+            document.getElementById('md-title').innerText = `${name || 'ไม่ระบุชื่อ'} (${code})`;
+            document.getElementById('md-type').innerText = type === 'dog' ? 'สุนัข' : (type === 'cat' ? 'แมว' : '-');
+            document.getElementById('md-gender').innerText = gender === 'male' ? 'ตัวผู้' : (gender === 'female' ? 'ตัวเมีย' : (gender === 'unknown' ? 'ไม่ทราบเพศ' : '-'));
+            document.getElementById('md-age').innerText = age === 'baby' ? 'ลูกสัตว์' : (age === 'adult' ? 'โตเต็มวัย' : '-');
+            document.getElementById('md-location').innerText = locationName || 'ระบุตามพิกัดแผนที่';
+            document.getElementById('md-date').innerText = date;
+            document.getElementById('md-desc').innerText = desc || 'ไม่มีรายละเอียดเพิ่มเติม';
+            document.getElementById('md-contact').innerText = contact || '-';
+
+            document.getElementById('petModal').style.display = 'flex';
+
+            if (!mapInstance) {
+                mapInstance = L.map('modal-map').setView([16.8211, 100.2594], 10);
+                setupResilientMapTiles(mapInstance);
+                loadPhitsanulokBoundary(mapInstance, { withMask: false });
+                mapMarker = L.marker([0, 0]).addTo(mapInstance);
+            }
+            
+            setTimeout(() => {
+                mapInstance.invalidateSize();
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    mapMarker.setLatLng([lat, lng]);
+                    mapInstance.setView([lat, lng], 13);
+                }
+            }, 100);
+        }
+
+        function updateImageDisplay() {
+            const imgEl = document.getElementById('md-img');
+            const prev = document.getElementById('btn-prev');
+            const next = document.getElementById('btn-next');
+            const count = document.getElementById('md-img-count');
+
+            if (currentImages.length > 0) {
+                imgEl.onerror = function() { imgEl.onerror = null; imgEl.src = ADMIN_PLACEHOLDER; };
+                imgEl.src = currentImages[currentImgIndex];
+                count.innerText = `รูปที่ ${currentImgIndex + 1} / ${currentImages.length}`;
+            } else {
+                imgEl.onerror = null;
+                imgEl.src = ADMIN_PLACEHOLDER;
+                count.innerText = 'ไม่มีรูปภาพที่อัปโหลด (แสดงภาพสำรอง)';
+            }
+
+            prev.style.display = currentImages.length > 1 ? 'flex' : 'none';
+            next.style.display = currentImages.length > 1 ? 'flex' : 'none';
+        }
+
+        function changeImage(dir) {
+            if (currentImages.length === 0) return;
+            currentImgIndex += dir;
+            if (currentImgIndex < 0) currentImgIndex = currentImages.length - 1;
+            if (currentImgIndex >= currentImages.length) currentImgIndex = 0;
+            updateImageDisplay();
+        }
+
+        function closeModal() {
+            document.getElementById('petModal').style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            let modal = document.getElementById('petModal');
+            if (event.target == modal) closeModal();
+        }
+        document.addEventListener('keydown', function(event) {
+            if (event.key === "Escape") closeModal();
+        });
+    </script>
+</body>
+</html>

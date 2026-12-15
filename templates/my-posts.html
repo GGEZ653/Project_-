@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จัดการข้อมูลประกาศของสมาชิก - ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 24px 18px 40px;
+        }
+
+        .page-wrapper {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* ===== Top Navigation Bar ===== */
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-back-map {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--accent-primary);
+            background: var(--accent-primary-soft);
+            border: 1px solid #DED6F0;
+            padding: 7px 14px;
+            border-radius: var(--radius-control);
+        }
+
+        .btn-back-map:hover {
+            background: #E4DDF3;
+            border-color: var(--accent-primary);
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .user-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 5px 12px 5px 7px;
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            font-size: 0.88rem;
+        }
+
+        .user-chip-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .user-chip-avatar svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        .user-chip-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .role-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.74rem;
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+        }
+
+        .btn-logout {
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.86rem;
+            padding: 7px 13px;
+            border-radius: var(--radius-control);
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-logout:hover {
+            background: var(--badge-suspended-bg);
+            color: var(--badge-suspended-text);
+            border-color: #F1B0B7;
+        }
+
+        /* ===== Main Dashboard Card ===== */
+        .dashboard-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            box-shadow: var(--shadow-sm);
+            padding: 26px 28px;
+        }
+
+        .page-hero {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            padding-bottom: 18px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .page-hero h2 {
+            margin: 0 0 4px 0;
+            font-size: 1.35rem;
+            color: var(--text-primary);
+        }
+
+        .header-subtitle {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+        }
+
+        .btn-add {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            background-color: var(--accent-warm);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            font-size: 0.94rem;
+            box-shadow: 0 2px 8px rgba(231, 111, 81, 0.22);
+            white-space: nowrap;
+        }
+
+        .btn-add:hover {
+            background-color: var(--accent-warm-hover);
+            color: #fff;
+        }
+
+        /* ===== Summary Stats Grid ===== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .stat-card {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-top: 3px solid var(--accent-primary);
+            border-radius: var(--radius-control);
+            padding: 13px 16px;
+        }
+
+        .stat-card.open { border-top-color: var(--badge-open-text); }
+        .stat-card.closed { border-top-color: #6C757D; }
+        .stat-card.suspended { border-top-color: var(--badge-suspended-text); }
+
+        .stat-label {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+
+        /* ===== Filter & Search Toolbar ===== */
+        .toolbar-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .filter-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            background: var(--bg-main);
+            padding: 4px;
+            border-radius: var(--radius-control);
+            border: 1px solid var(--border-color);
+        }
+
+        .filter-tab {
+            background: transparent;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .filter-tab:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-tab.active {
+            background: var(--bg-surface);
+            color: var(--accent-primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .search-filter-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .search-filter-wrap input {
+            width: 240px;
+            padding: 8px 12px;
+            font-size: 0.88rem;
+        }
+
+        .visible-count-note {
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        /* ===== Structured Data Table ===== */
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 13px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background-color: #FCFBF9;
+        }
+
+        tbody tr.row-inactive {
+            background-color: #FAFAFA;
+        }
+
+        th {
+            background-color: var(--bg-main);
+            color: var(--text-secondary);
+            font-size: 0.84rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .img-thumb {
+            width: 72px;
+            height: 54px;
+            aspect-ratio: 4 / 3;
+            object-fit: cover;
+            border-radius: 8px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            display: block;
+        }
+
+        .img-thumb.inactive {
+            filter: grayscale(85%);
+            opacity: 0.8;
+        }
+
+        .code-pill {
+            font-family: monospace;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            padding: 3px 8px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .pet-primary-name {
+            display: block;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 0.96rem;
+            margin-bottom: 2px;
+        }
+
+        .pet-meta-line {
+            display: block;
+            font-size: 0.83rem;
+            color: var(--text-secondary);
+        }
+
+        .pet-loc-line {
+            display: block;
+            font-size: 0.79rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .date-cell {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .action-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: nowrap;
+        }
+
+        .btn-edit {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 34px;
+            padding: 0 13px;
+            background-color: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px solid #DED6F0;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .btn-edit:hover {
+            background-color: #E4DDF3;
+            border-color: var(--accent-primary);
+        }
+
+        .btn-close-post {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 34px;
+            padding: 0 13px;
+            background-color: #FFF6F5;
+            color: var(--badge-suspended-text);
+            border: 1px solid #F3C2C0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.84rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .btn-close-post:hover {
+            background-color: var(--badge-suspended-bg);
+            border-color: var(--badge-suspended-text);
+        }
+
+        .locked-note {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .empty-msg {
+            text-align: center;
+            padding: 42px 20px;
+            color: var(--text-secondary);
+            font-size: 0.96rem;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 14px 12px 28px; }
+            .dashboard-card { padding: 18px 16px; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .toolbar-row { flex-direction: column; align-items: stretch; }
+            .search-filter-wrap { width: 100%; justify-content: space-between; }
+            .search-filter-wrap input { flex: 1; width: auto; }
+            .table-wrap { border: none; }
+            table, thead, tbody, th, td, tr { display: block; width: 100%; }
+            thead tr { display: none; }
+            tbody tr {
+                background: var(--bg-surface);
+                border: 1px solid var(--border-color);
+                border-radius: var(--radius-card);
+                margin-bottom: 12px;
+                padding: 12px 14px;
+            }
+            tbody tr:last-child td { border-bottom: none; }
+            td {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                border-bottom: 1px dashed var(--border-color);
+                padding: 9px 2px;
+                text-align: right;
+            }
+            td:last-child { border-bottom: none; justify-content: flex-end; padding-bottom: 2px; }
+            td::before { font-weight: 600; font-size: 0.83rem; color: var(--text-secondary); text-align: left; }
+            td:nth-of-type(1)::before { content: "รูปภาพ"; }
+            td:nth-of-type(2)::before { content: "รหัสประกาศ"; }
+            td:nth-of-type(3)::before { content: "ข้อมูลสัตว์เลี้ยง"; }
+            td:nth-of-type(4)::before { content: "สถานะประกาศ"; }
+            td:nth-of-type(5)::before { content: "วันที่ลงประกาศ"; }
+        }
+    </style>
+</head>
+<body>
+    {% set total_count = pets | length %}
+    {% set open_count = pets | selectattr('status', 'equalto', 'open') | list | length %}
+    {% set suspended_count = pets | selectattr('status', 'equalto', 'suspended') | list | length %}
+    {% set closed_count = total_count - open_count - suspended_count %}
+    {% set placeholder_svg = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 75'%3E%3Crect width='100' height='75' fill='%23EFECE6'/%3E%3Cg fill='%23B8B2A6'%3E%3Cellipse cx='50' cy='47' rx='13' ry='10.5'/%3E%3Cellipse cx='34' cy='32' rx='5.5' ry='7'/%3E%3Cellipse cx='45' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='56' cy='24' rx='5.5' ry='7'/%3E%3Cellipse cx='67' cy='32' rx='5.5' ry='7'/%3E%3C/g%3E%3C/svg%3E" %}
+
+    <div class="page-wrapper">
+        <!-- แถบนำทางส่วนบน -->
+        <header class="topbar">
+            <a href="/" class="btn-back-map">&larr; หน้าแผนที่ค้นหาหลัก</a>
+            <div class="topbar-right">
+                <div class="user-chip">
+                    <span class="user-chip-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                    </span>
+                    <span class="user-chip-name">{{ session.get('name', 'ผู้ใช้งาน') }}</span>
+                    <span class="role-pill">{{ 'ผู้ดูแลระบบ' if session.get('role') == 'admin' else 'สมาชิก' }}</span>
+                </div>
+                <a href="/logout" class="btn-logout">ออกจากระบบ</a>
+            </div>
+        </header>
+
+        <!-- กล่องจัดการข้อมูลหลัก -->
+        <main class="dashboard-card">
+            <div class="page-hero">
+                <div>
+                    <h2>จัดการข้อมูลประกาศของสมาชิก</h2>
+                    <p class="header-subtitle">ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก — ตรวจสอบ แก้ไข และปรับสถานะประกาศของคุณ</p>
+                </div>
+                <a href="/add-pet.html" class="btn-add">+ ลงประกาศหาผู้รับเลี้ยงสัตว์</a>
+            </div>
+
+            <!-- สรุปภาพรวมประกาศ -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">ประกาศทั้งหมด</div>
+                    <div class="stat-value">{{ total_count }}</div>
+                </div>
+                <div class="stat-card open">
+                    <div class="stat-label">กำลังเปิดรับเลี้ยง</div>
+                    <div class="stat-value">{{ open_count }}</div>
+                </div>
+                <div class="stat-card closed">
+                    <div class="stat-label">ได้บ้านแล้ว (ปิดประกาศ)</div>
+                    <div class="stat-value">{{ closed_count }}</div>
+                </div>
+                <div class="stat-card suspended">
+                    <div class="stat-label">ถูกระงับการแสดงผล</div>
+                    <div class="stat-value">{{ suspended_count }}</div>
+                </div>
+            </div>
+
+            {% if total_count > 0 %}
+            <!-- แถบกรองสถานะและค้นหา -->
+            <div class="toolbar-row">
+                <div class="filter-tabs" role="tablist" aria-label="กรองตามสถานะประกาศ">
+                    <button type="button" class="filter-tab active" data-filter="all">ทั้งหมด ({{ total_count }})</button>
+                    <button type="button" class="filter-tab" data-filter="open">เปิดรับเลี้ยง ({{ open_count }})</button>
+                    <button type="button" class="filter-tab" data-filter="closed">ได้บ้านแล้ว ({{ closed_count }})</button>
+                    {% if suspended_count > 0 %}
+                    <button type="button" class="filter-tab" data-filter="suspended">ถูกระงับ ({{ suspended_count }})</button>
+                    {% endif %}
+                </div>
+                <div class="search-filter-wrap">
+                    <input type="text" id="post-search" placeholder="ค้นหารหัสประกาศ หรือชื่อสัตว์เลี้ยง...">
+                    <span class="visible-count-note" id="visible-count-text">แสดง {{ total_count }} รายการ</span>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="table-wrap">
+                <table id="my-posts-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 92px;">รูปภาพ</th>
+                            <th style="width: 125px;">รหัสประกาศ</th>
+                            <th>ข้อมูลสัตว์เลี้ยง</th>
+                            <th style="width: 165px;">สถานะประกาศ</th>
+                            <th style="width: 125px;">วันที่ลงประกาศ</th>
+                            <th style="width: 210px; text-align: right;">การจัดการข้อมูล</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pet in pets %}
+                        {% set first_img = placeholder_svg %}
+                        {% if pet.image_url and pet.image_url.split(',')[0].strip() %}
+                            {% set first_img = pet.image_url.split(',')[0].strip() %}
+                        {% endif %}
+                        {% set row_status = pet.status if pet.status in ('open', 'suspended') else 'closed' %}
+
+                        <tr class="post-row {% if pet.status != 'open' %}row-inactive{% endif %}" data-status="{{ row_status }}">
+                            <td>
+                                <img src="{{ first_img }}" alt="{{ pet.name or 'รูปสัตว์เลี้ยง' }}" class="img-thumb {% if pet.status != 'open' %}inactive{% endif %}" data-fallback="{{ placeholder_svg }}" onerror="this.onerror=null;this.src=this.dataset.fallback;">
+                            </td>
+                            <td>
+                                <span class="code-pill">{{ pet.pet_code }}</span>
+                            </td>
+                            <td>
+                                <span class="pet-primary-name">{{ pet.name or 'ไม่ระบุชื่อ' }}</span>
+                                <span class="pet-meta-line">
+                                    {% if pet.type == 'dog' %}สุนัข{% elif pet.type == 'cat' %}แมว{% endif %} &middot;
+                                    {% if pet.gender == 'male' %}ตัวผู้{% elif pet.gender == 'female' %}ตัวเมีย{% else %}ไม่ทราบเพศ{% endif %} &middot;
+                                    {% if pet.age == 'baby' %}ลูกสัตว์{% elif pet.age == 'adult' %}โตเต็มวัย{% else %}-{% endif %}
+                                </span>
+                                {% if pet.location_name %}
+                                <span class="pet-loc-line">จุดรับสัตว์: {{ pet.location_name }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if pet.status == 'open' %}
+                                <span class="status-open" style="white-space: nowrap;">เปิดรับเลี้ยง</span>
+                                {% elif pet.status == 'suspended' %}
+                                <span class="status-suspended" style="white-space: nowrap;">ถูกระงับการแสดงผล</span>
+                                {% else %}
+                                <span class="status-closed" style="white-space: nowrap;">ได้บ้านแล้ว (ปิดประกาศ)</span>
+                                {% endif %}
+                            </td>
+                            <td class="date-cell">{{ pet.created_at.strftime('%d/%m/%Y') if pet.created_at else '-' }}</td>
+                            <td style="text-align: right;">
+                                {% if pet.status == 'open' %}
+                                <div class="action-group">
+                                    <a href="/edit-post/{{ pet.pet_code }}" class="btn-edit">แก้ไขข้อมูล</a>
+                                    <form action="/close-post/{{ pet.pet_code }}" method="POST" style="margin: 0;" onsubmit="return confirm('ยืนยันการปิดประกาศรหัส {{ pet.pet_code }} (เนื่องจากสัตว์เลี้ยงได้รับอุปการะแล้ว)?\nหมายเหตุ: เมื่อปิดประกาศแล้วจะไม่สามารถกลับมาแก้ไขข้อมูลได้อีก');">
+                                        <button type="submit" class="btn-close-post">ปิดประกาศ</button>
+                                    </form>
+                                </div>
+                                {% else %}
+                                <span class="locked-note">ปิดการแก้ไขแล้ว</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="empty-msg">
+                                ยังไม่มีรายการประกาศของบัญชีผู้ใช้นี้ &mdash; <a href="/add-pet.html" style="color: var(--accent-primary); font-weight: 600;">คลิกที่นี่เพื่อลงประกาศรายการแรก</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <div id="filter-empty-msg" class="empty-msg" style="display: none;">ไม่พบรายการประกาศที่ตรงกับตัวกรองหรือคำค้นหา</div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            const tabs = document.querySelectorAll('.filter-tab');
+            const searchInput = document.getElementById('post-search');
+            const rows = document.querySelectorAll('.post-row');
+            const countText = document.getElementById('visible-count-text');
+            const emptyMsg = document.getElementById('filter-empty-msg');
+            if (!rows.length) return;
+
+            let activeStatus = 'all';
+
+            function applyFilters() {
+                const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+                let visible = 0;
+                rows.forEach(function (row) {
+                    const st = row.getAttribute('data-status');
+                    const matchStatus = activeStatus === 'all' || st === activeStatus;
+                    const matchText = !q || row.innerText.toLowerCase().indexOf(q) !== -1;
+                    if (matchStatus && matchText) {
+                        row.style.display = '';
+                        visible++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+                if (countText) countText.textContent = 'แสดง ' + visible + ' รายการ';
+                if (emptyMsg) emptyMsg.style.display = visible === 0 ? 'block' : 'none';
+            }
+
+            tabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    tabs.forEach(function (t) { t.classList.remove('active'); });
+                    tab.classList.add('active');
+                    activeStatus = tab.getAttribute('data-filter') || 'all';
+                    applyFilters();
+                });
+            });
+
+            if (searchInput) {
+                searchInput.addEventListener('input', applyFilters);
+            }
+        })();
+    </script>
+</body>
+</html>

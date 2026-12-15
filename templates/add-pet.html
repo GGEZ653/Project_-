@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>ลงประกาศหาผู้รับเลี้ยงสัตว์ - ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/map-utils.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            padding: 28px 18px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 840px;
+            margin: 0 auto;
+            background: var(--bg-surface);
+            padding: 32px;
+            border-radius: var(--radius-card);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        h2 {
+            color: var(--text-primary);
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 4px;
+        }
+
+        .page-subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            border-bottom: 2px solid var(--accent-primary);
+            padding-bottom: 16px;
+            margin: 0 0 22px 0;
+        }
+
+        .pdpa-notice-box {
+            background-color: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--accent-primary);
+            border-radius: var(--radius-control);
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            font-size: 0.86rem;
+            color: var(--text-primary);
+            line-height: 1.55;
+        }
+
+        h3 {
+            color: var(--text-primary);
+            margin: 0;
+            font-size: 1.05rem;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        #map {
+            height: 360px;
+            width: 100%;
+            border-radius: var(--radius-card);
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+            z-index: 1;
+        }
+
+        .btn-submit {
+            background-color: var(--accent-primary);
+            color: white;
+            padding: 13px 16px;
+            border: none;
+            border-radius: var(--radius-control);
+            width: 100%;
+            font-size: 1.02rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(91, 75, 138, 0.2);
+        }
+
+        .btn-submit:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        .btn-back {
+            display: inline-block;
+            margin-bottom: 18px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .btn-back:hover {
+            color: var(--accent-primary);
+        }
+
+        /* ===== Pet Card ===== */
+        .pet-card {
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-card);
+            padding: 20px;
+            margin-bottom: 18px;
+            position: relative;
+        }
+
+        .pet-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .btn-remove-pet {
+            background: var(--badge-suspended-bg);
+            color: var(--badge-suspended-text);
+            border: none;
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-remove-pet:hover {
+            background: #F9D7D4;
+        }
+
+        .btn-add-pet {
+            background: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px dashed var(--accent-primary);
+            border-radius: var(--radius-control);
+            padding: 11px 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: block;
+            width: 100%;
+            margin-bottom: 22px;
+        }
+
+        .btn-add-pet:hover {
+            background: #E2DBF2;
+        }
+
+        .btn-locate-inline {
+            background-color: var(--accent-primary-soft);
+            color: var(--accent-primary);
+            border: 1px solid #D9D0EE;
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .btn-locate-inline:hover {
+            background-color: #E2DBF2;
+        }
+
+        .btn-search-inline {
+            background-color: var(--accent-primary);
+            color: white;
+            padding: 0 16px;
+            border: none;
+            border-radius: var(--radius-control);
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .btn-search-inline:hover {
+            background-color: var(--accent-primary-hover);
+        }
+
+        /* ===== Image Upload ===== */
+        .image-upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius-card);
+            padding: 22px;
+            text-align: center;
+            cursor: pointer;
+            background: var(--bg-surface);
+            position: relative;
+        }
+
+        .image-upload-area:hover,
+        .image-upload-area.drag-over {
+            border-color: var(--accent-primary);
+            background: var(--accent-primary-soft);
+        }
+
+        .image-upload-area input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            border: none;
+        }
+
+        .upload-hint {
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            margin-top: 6px;
+            pointer-events: none;
+        }
+
+        /* ===== Image Preview Grid ===== */
+        .image-preview-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .preview-item {
+            position: relative;
+            width: 104px;
+            aspect-ratio: 4 / 3;
+        }
+
+        .preview-item img {
+            width: 100%;
+            height: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: cover;
+            border-radius: var(--radius-control);
+            border: 1px solid var(--border-color);
+        }
+
+        .preview-item .btn-del-img {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--badge-suspended-text);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            line-height: 22px;
+            text-align: center;
+            padding: 0;
+        }
+
+        .img-count-label {
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+
+        .section-divider {
+            border: none;
+            border-top: 1px solid var(--border-color);
+            margin: 22px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <a href="/" class="btn-back">&larr; กลับไปหน้าแผนที่ค้นหาหลัก</a>
+        <h2>ลงประกาศหาผู้รับเลี้ยงสัตว์ (จังหวัดพิษณุโลก)</h2>
+        <p class="page-subtitle">ระบบค้นหาสัตว์เลี้ยงเพื่อรับเลี้ยงในจังหวัดพิษณุโลก</p>
+
+        <!-- เช็คว่าผู้ใช้ล็อกอินหรือยัง (ใช้ Jinja ที่ปลอดภัย 100%) -->
+        {% if not session.get('username') %}
+        <div
+            style="background: #fadbd8; padding: 20px; color: #c0392b; border-radius: 6px; text-align: center; font-weight: bold;">
+            กรุณา <a href="/login" style="color: #c0392b; text-decoration: underline;">เข้าสู่ระบบ</a>
+            ก่อนดำเนินการลงประกาศ
+        </div>
+        {% else %}
+        <form id="addPetForm" enctype="multipart/form-data">
+
+            <!-- ======== ส่วนข้อมูลสัตว์เลี้ยง (เพิ่มได้หลายตัว) ======== -->
+            <div id="pets-wrapper">
+                <!-- Pet card แรก (สร้างด้วย JS) -->
+            </div>
+
+            <button type="button" class="btn-add-pet" id="btn-add-pet" onclick="addPetCard()">
+                + เพิ่มรายการสัตว์เลี้ยงในจุดรับเดียวกัน
+            </button>
+
+            <hr class="section-divider">
+
+            <!-- ======== ส่วนข้อมูลการติดต่อ ======== -->
+            <p style="margin: 0 0 8px 0; font-size: 0.88em; color: var(--text-primary); font-weight: 600;">ข้อมูลช่องทางติดต่อผู้ลงประกาศ * <span style="font-weight: normal; color: var(--text-secondary);">(ระบุอย่างน้อย 1 ช่องทาง)</span></p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="form-group">
+                    <label>เบอร์โทรศัพท์ติดต่อ</label>
+                    <input type="text" id="phone" placeholder="08X-XXX-XXXX" maxlength="20">
+                </div>
+                <div class="form-group">
+                    <label>Line ID</label>
+                    <input type="text" id="line_id" placeholder="ไอดีไลน์" maxlength="50">
+                </div>
+            </div>
+
+            <hr class="section-divider">
+
+            <!-- ======== ส่วนแผนที่และการค้นหาพิกัด ======== -->
+            <div class="form-group">
+                <label>พิกัดจุดที่พบสัตว์ หรือจุดนัดหมายรับสัตว์ * <span style="color: var(--badge-suspended-text); font-weight: normal;">(คลิกบนแผนที่เพื่อปักหมุดภายในเขตจังหวัดพิษณุโลก)</span></label>
+                
+                <div class="pdpa-notice-box">
+                    <strong>หมายเหตุการคุ้มครองข้อมูลส่วนบุคคล:</strong> เพื่อความปลอดภัยและความเป็นส่วนตัว ผู้ลงประกาศไม่จำเป็นต้องระบุพิกัดที่ตรงกับที่พักอาศัยจริง โดยสามารถปักหมุดบริเวณจุดรับสัตว์หรือสถานที่สำคัญสาธารณะในพื้นที่ใกล้เคียงภายในเขตจังหวัดพิษณุโลกแทนได้
+                </div>
+
+                <!-- ปุ่ม GPS และช่องค้นหาสถานที่ -->
+                <div style="background: var(--bg-main); padding: 12px; border-radius: var(--radius-card); border: 1px solid var(--border-color); margin-bottom: 10px;">
+                    <button type="button" id="btn-locate" class="btn-locate-inline">ดึงพิกัดตำแหน่งปัจจุบัน (GPS)</button>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="search_place" placeholder="ค้นหาชื่อสถานที่ใน จ.พิษณุโลก (เช่น เซ็นทรัล, มหาวิทยาลัยนเรศวร)" style="margin: 0;">
+                        <button type="button" onclick="searchLocationAddPet()" class="btn-search-inline">ค้นหา</button>
+                    </div>
+                </div>
+
+                <div id="map"></div>
+                <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                    <input type="text" id="lat" placeholder="ละติจูด (คลิกแผนที่)" readonly required>
+                    <input type="text" id="lng" placeholder="ลองจิจูด (คลิกแผนที่)" readonly required>
+                </div>
+                <div>
+                    <label for="location_name">ชื่อจุดรับสัตว์ / สถานที่สำคัญใกล้เคียง (แนะนำให้ระบุเพื่อให้อ่านเข้าใจง่าย)</label>
+                    <input type="text" id="location_name" maxlength="150" placeholder="เช่น หน้าประตู 4 มหาวิทยาลัยนเรศวร, ใกล้ตลาดบ้านคลอง อ.เมือง">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>รายละเอียดคุณลักษณะเพิ่มเติม</label>
+                <textarea id="description" rows="3" placeholder="ระบุรายละเอียดลักษณะนิสัย สุขภาพเบื้องต้น หรือเงื่อนไขการรับเลี้ยง..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit">บันทึกและยืนยันการลงประกาศ</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <script>
+        // ===== ระบบจัดการ Pet Cards =====
+        let petCount = 0;
+        const petImages = {};
+        const MAX_IMAGES = 5;
+
+        function addPetCard() {
+            const idx = petCount++;
+            petImages[idx] = [];
+            const wrapper = document.getElementById('pets-wrapper');
+            const card = document.createElement('div');
+            card.className = 'pet-card';
+            card.dataset.petIndex = idx;
+            card.innerHTML = `
+                <div class="pet-card-header">
+                    <h3>ข้อมูลสัตว์ตัวที่ ${wrapper.children.length + 1}</h3>
+                    ${wrapper.children.length > 0 ? `<button type="button" class="btn-remove-pet" onclick="removePetCard(this)">&times; ลบตัวนี้</button>` : ''}
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>ชื่อสัตว์เลี้ยง (ถ้ามี)</label>
+                        <input type="text" name="pet_name_${idx}" placeholder="เช่น ด่าง, โกโก้, หรือเว้นว่างไว้">
+                    </div>
+                    <div class="form-group">
+                        <label>ชนิดสัตว์ *</label>
+                        <select name="pet_type_${idx}" required>
+                            <option value="" disabled selected>-- กรุณาเลือกชนิด --</option>
+                            <option value="dog">สุนัข</option>
+                            <option value="cat">แมว</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>เพศ *</label>
+                        <select name="pet_gender_${idx}" required>
+                            <option value="" disabled selected>-- กรุณาเลือกเพศ --</option>
+                            <option value="male">ตัวผู้</option>
+                            <option value="female">ตัวเมีย</option>
+                            <option value="unknown">ไม่ทราบเพศ</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>ช่วงวัย *</label>
+                    <select name="pet_age_${idx}" required>
+                        <option value="" disabled selected>-- กรุณาเลือกช่วงวัย --</option>
+                        <option value="baby">ลูกสัตว์</option>
+                        <option value="adult">โตเต็มวัย</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>รูปภาพสัตว์ (สูงสุด ${MAX_IMAGES} รูป) *</label>
+                    <div class="image-upload-area" id="upload-area-${idx}" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, ${idx})">
+                        <div style="font-weight:bold; pointer-events:none;">คลิกหรือลากไฟล์มาวางที่นี่</div>
+                        <div class="upload-hint">รองรับ JPG, PNG, WEBP, GIF — สูงสุด ${MAX_IMAGES} รูปต่อตัว</div>
+                        <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" multiple onchange="handleFileSelect(event, ${idx})">
+                    </div>
+                    <div class="image-preview-grid" id="preview-grid-${idx}"></div>
+                    <div class="img-count-label" id="img-count-${idx}">ยังไม่ได้เลือกรูปภาพ</div>
+                </div>
+            `;
+            wrapper.appendChild(card);
+            renumberCards();
+        }
+
+        function removePetCard(btn) {
+            const card = btn.closest('.pet-card');
+            const idx = card.dataset.petIndex;
+            delete petImages[idx];
+            card.remove();
+            renumberCards();
+        }
+
+        function renumberCards() {
+            const cards = document.querySelectorAll('.pet-card');
+            cards.forEach((card, i) => {
+                card.querySelector('h3').textContent = `ข้อมูลสัตว์ตัวที่ ${i + 1}`;
+            });
+        }
+
+        // ===== ระบบรูปภาพ =====
+        function handleFileSelect(event, idx) {
+            const files = Array.from(event.target.files);
+            addImages(files, idx);
+            event.target.value = ''; 
+        }
+        function handleDragOver(event) { event.preventDefault(); event.currentTarget.classList.add('drag-over'); }
+        function handleDragLeave(event) { event.currentTarget.classList.remove('drag-over'); }
+        function handleDrop(event, idx) {
+            event.preventDefault(); event.currentTarget.classList.remove('drag-over');
+            const files = Array.from(event.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+            addImages(files, idx);
+        }
+        async function addImages(files, idx) {
+            const allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+            const valid = files.filter(f => allowed.includes((f.name.split('.').pop() || '').toLowerCase()));
+            if (valid.length < files.length) window.showAppToast('มีไฟล์ที่ไม่ใช่ JPG, PNG, WEBP หรือ GIF ระบบจึงไม่นำมาใช้', true);
+            files = valid;
+            if (files.length === 0) return;
+            const current = petImages[idx] || [];
+            const remaining = MAX_IMAGES - current.length;
+            if (remaining <= 0) return window.showAppToast(`เพิ่มได้สูงสุด ${MAX_IMAGES} รูปต่อตัว`, true);
+            const toAdd = files.slice(0, remaining);
+            if (files.length > remaining) window.showAppToast(`เลือกเพิ่มได้อีก ${remaining} รูป (ส่วนที่เกินถูกตัดออก)`, true);
+
+            const countLabel = document.getElementById(`img-count-${idx}`);
+            if (countLabel) countLabel.textContent = 'กำลังย่อขนาดรูปภาพให้เหมาะสมกับการอัปโหลด...';
+
+            const compressedList = await Promise.all(
+                toAdd.map(file => window.compressImageFile ? window.compressImageFile(file, 1280, 0.82) : Promise.resolve(file))
+            );
+            compressedList.forEach(file => { current.push(file); });
+            petImages[idx] = current;
+            renderPreviews(idx);
+        }
+        function removeImage(idx, imgIdx) {
+            petImages[idx].splice(imgIdx, 1);
+            renderPreviews(idx);
+        }
+        function renderPreviews(idx) {
+            const grid = document.getElementById(`preview-grid-${idx}`);
+            const countLabel = document.getElementById(`img-count-${idx}`);
+            grid.innerHTML = '';
+            const images = petImages[idx] || [];
+            images.forEach((file, i) => {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(file);
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button'; delBtn.className = 'btn-del-img'; delBtn.textContent = '×';
+                delBtn.onclick = () => removeImage(idx, i);
+                item.appendChild(img); item.appendChild(delBtn); grid.appendChild(item);
+            });
+            countLabel.textContent = images.length === 0 ? 'ยังไม่ได้เลือกรูปภาพ' : `เลือกแล้ว ${images.length} / ${MAX_IMAGES} รูป`;
+        }
+
+        // ===== ขอบเขตจังหวัดพิษณุโลก =====
+        const PLK_BOUNDS = { min_lat: 16.25, max_lat: 17.80, min_lon: 99.85, max_lon: 101.15 };
+        let boundaryPolygons = null; 
+
+        function isInPhitsanulok(lat, lon) {
+            if (boundaryPolygons) {
+                return boundaryPolygons.some(poly => {
+                    const ring = poly[0]; 
+                    let inside = false, j = ring.length - 1;
+                    for (let i = 0; i < ring.length; i++) {
+                        const xi = ring[i][0], yi = ring[i][1];
+                        const xj = ring[j][0], yj = ring[j][1];
+                        if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) {
+                            inside = !inside;
+                        }
+                        j = i;
+                    }
+                    return inside;
+                });
+            }
+            return lat >= PLK_BOUNDS.min_lat && lat <= PLK_BOUNDS.max_lat && lon >= PLK_BOUNDS.min_lon && lon <= PLK_BOUNDS.max_lon;
+        }
+
+        // ===== แผนที่ Leaflet และระบบค้นหาตำแหน่ง =====
+        if (document.getElementById('map')) {
+            const expandedBounds = L.latLngBounds([15.5, 99.0], [18.0, 101.5]);
+            let map = L.map('map', {
+                center: [16.8211, 100.2594], zoom: 11, minZoom: 8, maxZoom: 18,
+                maxBounds: expandedBounds, maxBoundsViscosity: 0.8
+            });
+            
+            setupResilientMapTiles(map);
+            loadPhitsanulokBoundary(map, {
+                withMask: true,
+                onPolygonsLoaded: function (polys) { boundaryPolygons = polys; }
+            });
+
+            let marker;
+            const warningEl = document.createElement('div');
+            warningEl.id = 'map-warning';
+            warningEl.style.cssText = 'display:none; background:#fadbd8; color:#c0392b; padding:10px; border-radius:6px; font-weight:bold; text-align:center; margin-bottom:10px;';
+            document.getElementById('map').insertAdjacentElement('afterend', warningEl);
+
+            function placeMarker(latlng, autoZoom = false, fromDrag = false) {
+                const lat = Number(latlng.lat);
+                const lng = Number(latlng.lng);
+
+                if (!isInPhitsanulok(lat, lng)) {
+                    warningEl.textContent = 'จุดนี้อยู่นอกจังหวัดพิษณุโลก กรุณาเลือกตำแหน่งภายในจังหวัดเท่านั้น';
+                    warningEl.style.display = 'block';
+                    
+                    if (marker && marker.lastValidPos) {
+                        marker.setLatLng(marker.lastValidPos);
+                    } else {
+                        document.getElementById('lat').value = '';
+                        document.getElementById('lng').value = '';
+                        if (marker) { map.removeLayer(marker); marker = null; }
+                    }
+                    return false;
+                }
+
+                warningEl.style.display = 'none';
+                document.getElementById('lat').value = lat.toFixed(6);
+                document.getElementById('lng').value = lng.toFixed(6);
+
+                if (marker) {
+                    if (!fromDrag) marker.setLatLng([lat, lng]);
+                    marker.lastValidPos = { lat, lng }; 
+                } else {
+                    marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+                    marker.lastValidPos = { lat, lng }; 
+                    
+                    marker.on('dragend', function(e) {
+                        placeMarker(e.target.getLatLng(), false, true);
+                    });
+                }
+                
+                if (autoZoom) { map.setView([lat, lng], 14); }
+                return true;
+            }
+
+            // คลิกบนแผนที่เพื่อวางหมุดหรือย้ายหมุดไปจุดที่คลิก
+            map.on('click', function (e) {
+                placeMarker(e.latlng);
+            });
+
+            document.getElementById('btn-locate').addEventListener('click', function() {
+                if (!navigator.geolocation) return alert('เบราว์เซอร์ของคุณไม่รองรับ GPS');
+                const btn = this; const ogText = btn.innerText; btn.innerText = "กำลังค้นหาตำแหน่ง..."; btn.disabled = true;
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        placeMarker({ lat: pos.coords.latitude, lng: pos.coords.longitude }, true);
+                        btn.innerText = ogText; btn.disabled = false;
+                    },
+                    () => {
+                        alert('ไม่สามารถเข้าถึงตำแหน่งปัจจุบันได้');
+                        btn.innerText = ogText; btn.disabled = false;
+                    },
+                    { timeout: 8000, maximumAge: 60000 }
+                );
+            });
+
+            window.searchLocationAddPet = async function() {
+                const query = document.getElementById('search_place').value;
+                const btn = document.querySelector('.btn-search-inline');
+                const ogText = btn ? btn.innerText : 'ค้นหา';
+                if (btn) { btn.innerText = '...'; btn.disabled = true; }
+                try {
+                    const found = await window.searchPhitsanulokPlace(query);
+                    if (found) {
+                        placeMarker({ lat: found.lat, lng: found.lng }, true);
+                        window.showAppToast('เลื่อนหมุดไปยัง "' + found.label + '" แล้ว');
+                    }
+                } finally {
+                    if (btn) { btn.innerText = ogText; btn.disabled = false; }
+                }
+            };
+
+            const searchPlaceAddInput = document.getElementById('search_place');
+            if (searchPlaceAddInput) {
+                searchPlaceAddInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        window.searchLocationAddPet();
+                    }
+                });
+            }
+
+            // ===== ส่งฟอร์มและย้ายไปหน้าหลัก =====
+            document.getElementById('addPetForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+
+                if (!document.getElementById('lat').value) {
+                    alert('กรุณาคลิกบนแผนที่เพื่อระบุพิกัดก่อนครับ! (ต้องอยู่ภายในจังหวัดพิษณุโลกเท่านั้น)');
+                    return;
+                }
+
+                const checkLat = parseFloat(document.getElementById('lat').value);
+                const checkLng = parseFloat(document.getElementById('lng').value);
+                if (!isInPhitsanulok(checkLat, checkLng)) {
+                    alert('พิกัดที่เลือกอยู่นอกจังหวัดพิษณุโลก กรุณาเลือกตำแหน่งใหม่');
+                    return;
+                }
+
+                const cards = document.querySelectorAll('.pet-card');
+                if (cards.length === 0) {
+                    alert('กรุณากรอกข้อมูลสัตว์เลี้ยงอย่างน้อย 1 ตัวครับ');
+                    return;
+                }
+
+                if (!document.getElementById('phone').value.trim() && !document.getElementById('line_id').value.trim()) {
+                    alert('กรุณากรอกเบอร์โทรหรือ Line ID อย่างน้อย 1 ช่องทาง เพื่อให้ผู้สนใจติดต่อได้');
+                    return;
+                }
+
+                let missingImg = false;
+                cards.forEach((card) => {
+                    const idx = card.dataset.petIndex;
+                    if (!petImages[idx] || petImages[idx].length === 0) {
+                        missingImg = true;
+                    }
+                });
+                if (missingImg) {
+                    alert('กรุณาอัปโหลดรูปภาพให้ครบทุกตัวครับ (อย่างน้อย 1 รูปต่อตัว)');
+                    return;
+                }
+
+                const btn = document.querySelector('.btn-submit');
+                btn.textContent = 'กำลังอัปโหลดข้อมูล...';
+                btn.disabled = true;
+
+                let formData = new FormData();
+                formData.append('latitude', document.getElementById('lat').value);
+                formData.append('longitude', document.getElementById('lng').value);
+                formData.append('location_name', document.getElementById('location_name').value);
+                formData.append('description', document.getElementById('description').value);
+                formData.append('phone', document.getElementById('phone').value);
+                formData.append('line_id', document.getElementById('line_id').value);
+
+                let petsData = [];
+                cards.forEach((card, cardOrder) => {
+                    const idx = card.dataset.petIndex;
+                    petsData.push({
+                        name: card.querySelector(`[name="pet_name_${idx}"]`).value,
+                        type: card.querySelector(`[name="pet_type_${idx}"]`).value,
+                        gender: card.querySelector(`[name="pet_gender_${idx}"]`).value,
+                        age: card.querySelector(`[name="pet_age_${idx}"]`).value,
+                    });
+
+                    (petImages[idx] || []).forEach((file, imgOrder) => {
+                        formData.append(`image_pet_${cardOrder}_${imgOrder}`, file);
+                    });
+                });
+                formData.append('pets_data', JSON.stringify(petsData));
+
+                try {
+                    const response = await fetch('/api/add-pet', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+
+                    if (result.status === 'success') {
+                        alert('ลงประกาศสำเร็จเรียบร้อยครับ!');
+                        window.location.href = '/'; // เด้งกลับหน้าหลัก
+                    } else {
+                        alert('เกิดข้อผิดพลาด: ' + result.message);
+                        btn.textContent = 'ยืนยันการลงประกาศ';
+                        btn.disabled = false;
+                    }
+                } catch (error) {
+                    alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ ตรวจสอบว่าเปิด app.py อยู่หรือไม่');
+                    btn.textContent = 'ยืนยันการลงประกาศ';
+                    btn.disabled = false;
+                }
+            });
+        }
+
+        // เริ่มต้นด้วย pet card 1 ใบ
+        addPetCard();
+    </script>
+</body>
+
+</html>
